@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>主观题阅卷 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>待批阅简答题</h3>
+                    <div class="filter-bar">
+                        <select class="select" id="fExam" onchange="render()"><option value="">全部考试</option></select>
+                        <button class="btn btn-secondary btn-sm" onclick="load()">刷新</button>
+                    </div>
+                </div>
+                <div class="card-body" id="list"><div class="empty">加载中...</div></div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+let list = [];
+async function load() {
+    list = await api('/api/teacher/mark');
+    const sel = document.getElementById('fExam');
+    const current = sel.value;
+    const exams = [...new Set(list.map(x => x.examId + '|' + x.examName))];
+    sel.innerHTML = '<option value="">全部考试</option>' + exams.map(s => {
+        const [id, name] = s.split('|');
+        return '<option value="' + id + '"' + (id === current ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+    render();
+}
+function render() {
+    const f = document.getElementById('fExam').value;
+    const rows = f ? list.filter(x => String(x.examId) === f) : list;
+    const box = document.getElementById('list');
+    if (!rows.length) { box.innerHTML = '<div class="empty">暂无待批阅的简答题</div>'; return; }
+    box.innerHTML = rows.map(r => {
+        const full = Number(r.fullScore || 0);
+        return '<div class="answer-item">'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px">'
+        + '<div><span class="badge badge-primary">' + esc(r.examName) + '</span> '
+        + '<b>' + esc(r.realName) + '</b>（' + esc(r.username) + '）'
+        + (r.className ? ' · ' + esc(r.className) : '') + '</div>'
+        + '<span class="notice-meta">交卷时间：' + fmt(r.submitTime) + '</span></div>'
+        + '<div class="q-title">' + esc(r.title) + '</div>'
+        + '<div class="alert alert-info" style="margin:8px 0"><b>学生作答：</b>' + esc(r.studentAnswer || '（未作答）') + '</div>'
+        + '<div style="font-size:12px;color:#64748b"><b>参考答案要点：</b>' + esc(r.referenceAnswer || '-') + '</div>'
+        + '<div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">'
+        + '<label style="font-weight:500">本题得分（满分 ' + full + ' 分）：</label>'
+        + '<input class="input" style="width:100px" type="number" step="0.5" min="0" max="' + full
+        + '" value="0" id="score_' + r.answerId + '">'
+        + '<button class="btn btn-primary btn-sm" onclick="save(' + r.answerId + ',' + full + ')">保存评分</button>'
+        + '</div></div>';
+    }).join('');
+}
+async function save(answerId, fullScore) {
+    const score = document.getElementById('score_' + answerId).value;
+    try {
+        await api('/api/teacher/mark', { action: 'save', answerId: answerId, score: score, fullScore: fullScore });
+        toast('评分已保存，学生总分已更新');
+        load();
+    } catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('主观题阅卷', 'mark', 2);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

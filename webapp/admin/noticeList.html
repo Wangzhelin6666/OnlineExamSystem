@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>公告管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>系统公告</h3><button class="btn btn-primary" onclick="openForm()">+ 发布公告</button></div>
+                <div class="card-body table-wrap">
+                    <table class="table">
+                        <thead><tr><th>编号</th><th>标题</th><th>内容</th><th>发布人</th><th>发布时间</th><th>状态</th><th class="text-right">操作</th></tr></thead>
+                        <tbody id="tbody"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+let list = [];
+async function load() {
+    list = await api('/api/admin/notices');
+    document.getElementById('tbody').innerHTML = list.length ? list.map(n =>
+        '<tr><td>' + n.id + '</td><td><b>' + esc(n.title) + '</b></td>'
+        + '<td><span class="cell-ellipsis">' + esc(n.content) + '</span></td>'
+        + '<td>' + esc(n.authorName || '-') + '</td><td>' + fmt(n.createTime) + '</td>'
+        + '<td>' + (n.status === 1 ? '<span class="badge badge-success">发布中</span>' : '<span class="badge badge-muted">已下线</span>') + '</td>'
+        + '<td class="text-right"><div class="btn-group">'
+        + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + n.id + ')">编辑</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + n.id + ')">删除</button></div></td></tr>'
+    ).join('') : '<tr><td colspan="7" class="empty">暂无公告</td></tr>';
+}
+function openForm(id) {
+    const n = id ? list.find(x => x.id === id) : { title: '', content: '', status: 1 };
+    showModal('<div class="modal-header"><h3>' + (id ? '编辑公告' : '发布公告') + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="nForm"><div class="modal-body">'
+        + '<div class="form-group"><label>公告标题 *</label><input class="input" name="title" value="' + esc(n.title) + '" required></div>'
+        + '<div class="form-group"><label>公告内容 *</label><textarea class="textarea" name="content" required>' + esc(n.content) + '</textarea></div>'
+        + (id ? '<div class="form-group"><label>状态</label><select class="select" name="status"><option value="1"' + (n.status == 1 ? ' selected' : '') + '>发布中</option><option value="0"' + (n.status == 0 ? ' selected' : '') + '>下线</option></select></div>' : '')
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
+    document.getElementById('nForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        f.append('action', id ? 'update' : 'add');
+        if (id) f.append('id', id);
+        try { await api('/api/admin/notices', Object.fromEntries(f)); hideModal(); toast('保存成功'); load(); }
+        catch (err) { toast(err.message, 'error'); }
+    };
+}
+async function del(id) {
+    if (!await confirmBox('确定删除该公告？')) return;
+    try { await api('/api/admin/notices', { action: 'delete', id: id }); toast('删除成功'); load(); }
+    catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('公告管理', 'notice', 1);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

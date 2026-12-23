@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>成绩统计 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="filter-bar">
+                        <label style="font-weight:600">选择考试</label>
+                        <select class="select" id="examSel" onchange="load()" style="min-width:260px"></select>
+                        <button class="btn btn-secondary" onclick="exportCsv()">导出成绩 CSV</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="grid grid-4" style="margin-bottom:18px">
+                        <div class="stat-card"><div class="stat-icon">◈</div><div><div class="stat-label">参考人数 / 已交卷</div><div class="stat-value" id="sSubmitted">-</div></div></div>
+                        <div class="stat-card"><div class="stat-icon green">▲</div><div><div class="stat-label">最高分</div><div class="stat-value" id="sMax">-</div></div></div>
+                        <div class="stat-card"><div class="stat-icon orange">▼</div><div><div class="stat-label">最低分</div><div class="stat-value" id="sMin">-</div></div></div>
+                        <div class="stat-card"><div class="stat-icon cyan">▦</div><div><div class="stat-label">平均分</div><div class="stat-value" id="sAvg">-</div></div></div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>总分</th><th>提交状态</th><th>交卷时间</th><th>待批阅</th><th class="text-right">操作</th></tr></thead>
+                            <tbody id="tbody"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+let exams = [], currentExamId = 0;
+const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
+async function load() {
+    const sel = document.getElementById('examSel');
+    currentExamId = Number(sel.value || 0);
+    if (!currentExamId && exams.length) { currentExamId = exams[0].id; sel.value = currentExamId; }
+    if (!currentExamId) { document.getElementById('tbody').innerHTML = '<tr><td colspan="8" class="empty">暂无考试</td></tr>'; return; }
+    const data = await api('/api/teacher/scores', { action: 'list', examId: currentExamId }, 'GET');
+    const st = data.stats;
+    document.getElementById('sSubmitted').textContent = st.count + ' / ' + st.submitted;
+    document.getElementById('sMax').textContent = st.maxScore == null ? '-' : st.maxScore;
+    document.getElementById('sMin').textContent = st.minScore == null ? '-' : st.minScore;
+    document.getElementById('sAvg').textContent = st.avgScore == null ? '-' : Number(st.avgScore).toFixed(2);
+    document.getElementById('tbody').innerHTML = data.list.length ? data.list.map(r =>
+        '<tr><td>' + esc(r.username) + '</td><td><b>' + esc(r.realName) + '</b></td>'
+        + '<td>' + esc(r.className || '-') + '</td><td><b>' + r.totalScore + '</b></td>'
+        + '<td>' + (r.submitStatus == 1 ? '<span class="badge badge-success">已提交</span>' : '<span class="badge badge-warning">未提交</span>') + '</td>'
+        + '<td>' + fmt(r.submitTime) + '</td>'
+        + '<td>' + (r.pendingCount > 0 ? '<span class="badge badge-warning">' + r.pendingCount + ' 题待阅</span>' : '<span class="badge badge-success">已阅完</span>') + '</td>'
+        + '<td class="text-right"><button class="btn btn-secondary btn-sm" onclick="detail(' + r.studentId + ')">作答详情</button></td></tr>'
+    ).join('') : '<tr><td colspan="8" class="empty">暂无学生成绩，待学生交卷后显示</td></tr>';
+}
+async function detail(studentId) {
+    const d = await api('/api/teacher/scores', { action: 'detail', examId: currentExamId, studentId: studentId }, 'GET');
+    showModal('<div class="modal-header"><h3>作答详情 - ' + esc(d.examName) + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<div class="modal-body">'
+        + (d.answers.length ? d.answers.map((a, i) =>
+            '<div class="answer-item"><div class="q-title">' + (i + 1) + '. [' + TYPE_TEXT[a.questionType] + '] ' + esc(a.title) + '</div>'
+            + '<div style="font-size:13px">学生作答：<b>' + esc(a.studentAnswer || '（未作答）') + '</b>'
+            + '　|　参考答案：<span class="answer-correct">' + esc(a.referenceAnswer || '-') + '</span></div>'
+            + '<div class="answer-meta"><span>本题得分：' + (a.scoreGot == null ? '待批阅' : a.scoreGot + ' / ' + a.fullScore)
+            + '</span><span>' + (a.isRight == null ? '主观题' : (a.isRight == 1 ? '客观题正确' : '客观题错误')) + '</span></div></div>'
+        ).join('') : '<div class="empty">暂无作答记录</div>')
+        + '</div><div class="modal-footer"><button class="btn btn-primary" onclick="hideModal()">关闭</button></div>', true);
+}
+function exportCsv() {
+    location.href = CTX + '/api/teacher/scores?action=export&examId=' + currentExamId;
+}
+(async function () {
+    await initPage('成绩统计', 'score', 2);
+    try {
+        exams = await api('/api/teacher/exams');
+        const sel = document.getElementById('examSel');
+        sel.innerHTML = exams.map(e => '<option value="' + e.id + '">' + esc(e.examName) + '</option>').join('');
+        const qExam = new URLSearchParams(location.search).get('examId');
+        if (qExam) sel.value = qExam;
+        await load();
+    } catch (e) { toast(e.message, 'error'); }
+})();
+</script>
+</body>
+</html>

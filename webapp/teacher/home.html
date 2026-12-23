@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>教师首页 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="grid grid-4" style="margin-bottom:20px">
+                <div class="stat-card"><div class="stat-icon">✎</div><div><div class="stat-label">题库试题</div><div class="stat-value" id="statQuestion">-</div></div></div>
+                <div class="stat-card"><div class="stat-icon cyan">▣</div><div><div class="stat-label">我的试卷</div><div class="stat-value" id="statPaper">-</div></div></div>
+                <div class="stat-card"><div class="stat-icon green">◷</div><div><div class="stat-label">发布考试</div><div class="stat-value" id="statExam">-</div></div></div>
+                <div class="stat-card"><div class="stat-icon orange">✓</div><div><div class="stat-label">待批阅答卷</div><div class="stat-value" id="statMark">-</div></div></div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header"><h3>常用工作流程</h3></div>
+                    <div class="card-body">
+                        <ol style="padding-left:20px;margin:0;line-height:2.2">
+                            <li><a href="questionList.html">录入试题</a>，建立题库</li>
+                            <li><a href="paperList.html">新建试卷并组卷</a>，设置每题分值</li>
+                            <li><a href="examList.html">发布考试</a>，设置起止时间与重考规则</li>
+                            <li>学生在线答题、客观题自动判分</li>
+                            <li><a href="mark.html">批阅简答题</a>并<a href="scoreStat.html">查看成绩统计</a></li>
+                        </ol>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>系统公告</h3></div>
+                    <div class="card-body"><ul class="notice-list" id="noticeList"><li class="empty">加载中...</li></ul></div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+(async function () {
+    await initPage('教师首页', 'home', 2);
+    try {
+        const [qs, papers, exams, marks, notices] = await Promise.all([
+            api('/api/teacher/questions'), api('/api/teacher/papers'),
+            api('/api/teacher/exams'), api('/api/teacher/mark'), api('/api/common/notices')
+        ]);
+        document.getElementById('statQuestion').textContent = qs.length;
+        document.getElementById('statPaper').textContent = papers.length;
+        document.getElementById('statExam').textContent = exams.length;
+        document.getElementById('statMark').textContent = marks.length;
+        const box = document.getElementById('noticeList');
+        box.innerHTML = notices.length ? notices.slice(0, 6).map(n =>
+            '<li><div class="notice-title">' + esc(n.title) + '</div>'
+            + '<div class="notice-meta">' + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + '</div>'
+            + '<div class="notice-content">' + esc(n.content) + '</div></li>'
+        ).join('') : '<li class="empty">暂无公告</li>';
+    } catch (e) { toast(e.message, 'error'); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>班级管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>班级列表</h3>
+                    <button class="btn btn-primary" onclick="openForm()">+ 新增班级</button>
+                </div>
+                <div class="card-body table-wrap">
+                    <table class="table">
+                        <thead><tr><th>编号</th><th>班级名称</th><th>备注</th><th>学生人数</th><th>创建时间</th><th class="text-right">操作</th></tr></thead>
+                        <tbody id="tbody"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+let classes = [];
+async function load() {
+    classes = await api('/api/admin/classes');
+    document.getElementById('tbody').innerHTML = classes.length ? classes.map(c =>
+        '<tr><td>' + c.id + '</td><td><b>' + esc(c.className) + '</b></td><td>' + esc(c.remark) + '</td>'
+        + '<td><span class="badge badge-primary">' + c.studentCount + ' 人</span></td>'
+        + '<td>' + fmt(c.createTime) + '</td><td class="text-right"><div class="btn-group">'
+        + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + c.id + ')">编辑</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + c.id + ')">删除</button>'
+        + '</div></td></tr>'
+    ).join('') : '<tr><td colspan="6" class="empty">暂无班级，点击右上角新增</td></tr>';
+}
+function openForm(id) {
+    const c = id ? classes.find(x => x.id === id) : { className: '', remark: '' };
+    showModal('<div class="modal-header"><h3>' + (id ? '编辑班级' : '新增班级') + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="classForm"><div class="modal-body">'
+        + '<div class="form-group"><label>班级名称 *</label><input class="input" name="className" value="' + esc(c.className) + '" required></div>'
+        + '<div class="form-group"><label>备注</label><textarea class="textarea" name="remark">' + esc(c.remark) + '</textarea></div>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
+    document.getElementById('classForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        f.append('action', id ? 'update' : 'add');
+        if (id) f.append('id', id);
+        try {
+            await api('/api/admin/classes', Object.fromEntries(f));
+            hideModal(); toast('保存成功'); load();
+        } catch (err) { toast(err.message, 'error'); }
+    };
+}
+async function del(id) {
+    if (!await confirmBox('确定删除该班级吗？班级下存在学生时无法删除。')) return;
+    try {
+        await api('/api/admin/classes', { action: 'delete', id: id });
+        toast('删除成功'); load();
+    } catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('班级管理', 'class', 1);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

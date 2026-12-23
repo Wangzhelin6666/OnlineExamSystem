@@ -1,0 +1,23 @@
+# IDE / 构建产物
+.idea/
+*.iml
+out/
+target/
+dist/
+*.class
+
+# 本机私有配置（含数据库口令，请勿提交；示例见 docs/03_部署文档.md）
+webapp/WEB-INF/classes/db.properties
+
+# 日志、临时文件与报告中间产物
+*.log
+_*.txt
+*.tmp
+~$*
+docs/report/*_完整.html
+docs/figures/src/test.*
+tests/.tmp/
+
+# 操作系统
+Thumbs.db
+.DS_Store

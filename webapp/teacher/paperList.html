@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>试卷管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>试卷列表</h3><button class="btn btn-primary" onclick="openForm()">+ 新建试卷</button></div>
+                <div class="card-body table-wrap">
+                    <table class="table">
+                        <thead><tr><th>编号</th><th>试卷名称</th><th>总分</th><th>考试时长</th><th>题目数</th><th>备注</th><th>创建时间</th><th class="text-right">操作</th></tr></thead>
+                        <tbody id="tbody"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+const TYPE_TEXT = { 1: '单选', 2: '多选', 3: '判断', 4: '简答' };
+let papers = [], allQuestions = [];
+async function load() {
+    papers = await api('/api/teacher/papers');
+    document.getElementById('tbody').innerHTML = papers.length ? papers.map(p =>
+        '<tr><td>' + p.id + '</td><td><b>' + esc(p.paperName) + '</b></td><td>' + p.totalScore + ' 分</td>'
+        + '<td>' + p.timeLimit + ' 分钟</td><td>' + p.questionCount + ' 题</td>'
+        + '<td><span class="cell-ellipsis">' + esc(p.remark || '-') + '</span></td><td>' + fmt(p.createTime) + '</td>'
+        + '<td class="text-right"><div class="btn-group">'
+        + '<button class="btn btn-primary btn-sm" onclick="openCompose(' + p.id + ')">组卷</button>'
+        + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + p.id + ')">编辑</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + p.id + ')">删除</button></div></td></tr>'
+    ).join('') : '<tr><td colspan="8" class="empty">暂无试卷</td></tr>';
+}
+function openForm(id) {
+    const p = id ? papers.find(x => x.id === id) : { paperName: '', timeLimit: 30, remark: '' };
+    showModal('<div class="modal-header"><h3>' + (id ? '编辑试卷' : '新建试卷') + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="pForm"><div class="modal-body">'
+        + '<div class="form-group"><label>试卷名称 *</label><input class="input" name="paperName" value="' + esc(p.paperName) + '" required></div>'
+        + '<div class="form-group"><label>考试时长（分钟）*</label><input class="input" type="number" min="1" name="timeLimit" value="' + p.timeLimit + '" required></div>'
+        + '<div class="form-group"><label>备注</label><textarea class="textarea" name="remark">' + esc(p.remark) + '</textarea></div>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
+    document.getElementById('pForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        f.append('action', id ? 'update' : 'add');
+        if (id) f.append('id', id);
+        try { await api('/api/teacher/papers', Object.fromEntries(f)); hideModal(); toast('保存成功'); load(); }
+        catch (err) { toast(err.message, 'error'); }
+    };
+}
+async function openCompose(paperId) {
+    let detail, qs;
+    try {
+        [detail, qs] = await Promise.all([
+            api('/api/teacher/papers', { action: 'detail', paperId: paperId }),
+            api('/api/teacher/questions')
+        ]);
+    } catch (e) { toast(e.message, 'error'); return; }
+    allQuestions = qs;
+    const chosen = detail.questions || [];
+    const chosenIds = new Set(chosen.map(x => x.questionId));
+    const render = function () {
+        const chosenRows = chosen.length ? chosen.map((x, i) =>
+            '<tr><td>' + (i + 1) + '</td><td>' + TYPE_TEXT[x.questionType] + '</td>'
+            + '<td><span class="cell-ellipsis" title="' + esc(x.title) + '">' + esc(x.title) + '</span></td>'
+            + '<td><input class="input" style="width:78px" type="number" step="0.5" min="0.5" value="' + x.score
+            + '" onchange="updateScore(' + paperId + ',' + x.questionId + ',this.value)"></td>'
+            + '<td><button class="btn btn-danger btn-sm" onclick="removeQ(' + paperId + ',' + x.questionId + ')">移除</button></td></tr>'
+        ).join('') : '<tr><td colspan="5" class="empty">尚未添加试题</td></tr>';
+        const available = allQuestions.filter(q => !chosenIds.has(q.id));
+        const availRows = available.length ? available.map(q =>
+            '<tr><td>' + TYPE_TEXT[q.questionType] + '</td>'
+            + '<td><span class="cell-ellipsis" title="' + esc(q.title) + '">' + esc(q.title) + '</span></td>'
+            + '<td>' + q.score + '</td><td>' + esc(q.chapter || '-') + '</td>'
+            + '<td><button class="btn btn-primary btn-sm" onclick="addQ(' + paperId + ',' + q.id + ',' + q.score + ')">加入</button></td></tr>'
+        ).join('') : '<tr><td colspan="5" class="empty">题库中已无未加入的试题</td></tr>';
+        showModal('<div class="modal-header"><h3>组卷 - ' + esc(detail.paperName) + '（当前总分 '
+            + chosen.reduce((s, x) => s + Number(x.score), 0) + ' 分）</h3>'
+            + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+            + '<div class="modal-body">'
+            + '<div class="section-title">试卷已选试题（可调整单题分值）<span class="count">共 ' + chosen.length + ' 题</span></div>'
+            + '<div class="table-wrap"><table class="table"><thead><tr><th>顺序</th><th>题型</th><th>题干</th><th>本卷分值</th><th>操作</th></tr></thead>'
+            + '<tbody>' + chosenRows + '</tbody></table></div>'
+            + '<div class="section-title">从题库挑选题目<span class="count">可选题 ' + available.length + ' 道</span></div>'
+            + '<div class="table-wrap"><table class="table"><thead><tr><th>题型</th><th>题干</th><th>原始分值</th><th>章节</th><th>操作</th></tr></thead>'
+            + '<tbody>' + availRows + '</tbody></table></div>'
+            + '</div><div class="modal-footer"><button class="btn btn-primary" onclick="hideModal();load()">完成</button></div>', true);
+    };
+    render();
+}
+async function addQ(paperId, questionId, score) {
+    try {
+        // 题序由服务端按最大序号+1自动分配，避免删除中间题后序号冲突
+        await api('/api/teacher/papers', {
+            action: 'addQuestion', paperId: paperId, questionId: questionId, score: score
+        });
+        toast('已加入试卷'); openCompose(paperId);
+    } catch (e) { toast(e.message, 'error'); }
+}
+async function removeQ(paperId, questionId) {
+    try {
+        await api('/api/teacher/papers', { action: 'removeQuestion', paperId: paperId, questionId: questionId });
+        toast('已移除'); openCompose(paperId);
+    } catch (e) { toast(e.message, 'error'); }
+}
+async function updateScore(paperId, questionId, score) {
+    try {
+        await api('/api/teacher/papers', { action: 'addQuestion', paperId: paperId, questionId: questionId, score: score });
+        toast('分值已更新'); openCompose(paperId);
+    } catch (e) { toast(e.message, 'error'); }
+}
+async function del(id) {
+    if (!await confirmBox('确定删除该试卷？已被考试引用的试卷无法删除。')) return;
+    try { await api('/api/teacher/papers', { action: 'delete', id: id }); toast('删除成功'); load(); }
+    catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('试卷管理', 'paper', 2);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

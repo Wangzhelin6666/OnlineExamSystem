@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基于 Java 的在线考试系统 - Java 程序设计课程设计报告</title>
+<style>
+@page {
+  size: A4;
+  margin: 2.4cm 2.2cm 2.2cm 2.2cm;
+  @bottom-center { content: counter(page); font-size: 10pt; color: #666666; }
+  @top-center { content: "Java 程序设计课程设计报告"; font-size: 9pt; color: #888888; }
+}
+body { font-family: "SimSun", "Microsoft YaHei", serif; font-size: 12pt; line-height: 1.75; color: #1a1a1a; }
+h1 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 18pt; text-align: center; color: #14315c; margin: 26pt 0 16pt 0; }
+h2 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 15pt; color: #14315c; margin: 20pt 0 10pt 0; border-bottom: 1px solid #c8d6e8; padding-bottom: 4pt; }
+h3 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 13pt; color: #1c4d8f; margin: 14pt 0 8pt 0; }
+p { text-indent: 2em; margin: 6pt 0; text-align: justify; }
+p.noindent, .noindent { text-indent: 0; }
+.cover { text-align: center; page-break-after: always; padding-top: 40pt; }
+.cover .big { font-family: "SimHei", sans-serif; font-size: 34pt; letter-spacing: 12pt; color: #14315c; margin: 10pt 0; }
+.cover .sub { font-size: 15pt; letter-spacing: 2pt; color: #1c4d8f; }
+.cover .en { font-size: 11pt; letter-spacing: 1pt; color: #555; margin-bottom: 46pt; }
+.cover .fields { width: 78%; margin: 30pt auto; font-size: 13pt; line-height: 2.5; text-align: left; }
+.cover .fields td { border-bottom: 1px solid #999; padding: 2pt 8pt; }
+.cover .org { font-size: 14pt; margin-top: 40pt; }
+.cover .year { font-size: 14pt; margin-top: 8pt; }
+.abstract { page-break-after: always; }
+.abstract h1 { font-size: 18pt; letter-spacing: 6pt; }
+.keywords { text-indent: 0; font-weight: bold; margin-top: 12pt; }
+nav.doc-toc { page-break-after: always; }
+nav.doc-toc h1 { letter-spacing: 6pt; }
+nav.doc-toc ol { list-style: none; padding-left: 0; font-size: 12pt; line-height: 1.9; }
+nav.doc-toc li.lv1 { font-weight: bold; margin-top: 6pt; }
+nav.doc-toc li.lv2 { padding-left: 2em; }
+nav.doc-toc li.lv3 { padding-left: 4em; font-size: 11pt; color: #444; }
+table { border-collapse: collapse; width: 100%; margin: 10pt 0; font-size: 10.5pt; }
+th, td { border: 1px solid #9fb3cc; padding: 5pt 6pt; vertical-align: top; text-align: left; }
+th { background: #eaf1fb; font-weight: bold; color: #14315c; }
+tr:nth-child(even) td { background: #f8fbff; }
+.figure { text-align: center; margin: 12pt 0; page-break-inside: avoid; }
+.figure img { max-width: 100%; border: 1px solid #d7e0ec; }
+.figure .cap { font-size: 10.5pt; color: #444; text-indent: 0; text-align: center; margin-top: 4pt; }
+.note { background: #f3f7fd; border-left: 3pt solid #1c4d8f; padding: 6pt 10pt; font-size: 11pt; }
+.note p { text-indent: 0; margin: 2pt 0; }
+ul, ol { margin: 6pt 0 6pt 2em; }
+li { margin: 3pt 0; }
+code { font-family: Consolas, monospace; font-size: 10.5pt; background: #f2f4f8; padding: 0 2pt; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="big">课 程 设 计</div>
+  <div class="sub">（JAVA 程序课程设计）</div>
+  <div class="en">CURRICULUM DESIGN，XI′AN SIYUAN UNIVERSITY</div>
+  <table class="fields">
+    <tr><td>题　　目：</td><td>基于 Java 的在线考试系统</td></tr>
+    <tr><td>二级学院：</td><td>【待填：二级学院】</td></tr>
+    <tr><td>专　　业：</td><td>【待填：专业】</td></tr>
+    <tr><td>班　　级：</td><td>【待填：班级】</td></tr>
+    <tr><td>姓　　名：</td><td>【待填：姓名】</td></tr>
+    <tr><td>学　　号：</td><td>【待填：学号】</td></tr>
+    <tr><td>指导教师：</td><td>王振铎</td></tr>
+    <tr><td>小组编号：</td><td>【待填：小组编号】</td></tr>
+  </table>
+  <div class="org">西安思源学院教务一处</div>
+  <div class="year">二零二六年</div>
+</section>
+
+<section class="abstract">
+  <h1>摘　要</h1>
+  <p>随着信息化教学不断普及，传统线下考试存在组织流程繁琐、阅卷工作量大、成绩统计滞后、试卷保存困难等弊端。本课题设计并实现了一套基于 B/S 架构的在线考试系统，后端采用 Java Servlet 与 JDBC，数据库选用 MySQL 5.7，前端采用 HTML、CSS 与原生 JavaScript，不依赖第三方框架。系统面向系统管理员、教师、学生三类角色，实现了登录与权限控制、班级与用户管理、题库维护与筛选、选题组卷、考试发布、在线答题与答案自动保存、客观题自动判分、主观题人工批阅、成绩统计与 CSV 导出，以及公告通知与系统操作日志等拓展功能。</p>
+  <p>在关键设计上，系统采用四层分层架构，控制层通过全局过滤器实现登录状态、角色与账号实时状态的统一校验；密码使用加盐 SHA-256 摘要存储，数据访问全部使用预编译语句，前端统一进行 HTML 转义；考试倒计时以服务端首次进入答题时间与试卷时长计算，交卷时再次校验，避免修改本地时间作弊；学生题目接口严格过滤参考答案字段；交卷与批阅使用 JDBC 事务保证答题明细与总成绩一致，并通过唯一键与提交状态防止重复交卷。</p>
+  <p>系统共建立 10 张数据表、38 个 Java 源文件、16 个页面文件，编译后生成 39 个 class 并打包为 WAR 部署于 Tomcat 9。测试阶段编写了接口自动化冒烟测试脚本，26 项断言全部通过，并完成了从组卷、发布、答题、交卷、判分、批阅到成绩导出的端到端回归，验证了功能完整性与安全性，达到课程设计的预期目标。</p>
+  <p class="keywords">关键词：在线考试系统；Java Servlet；JDBC；MySQL；B/S 架构；自动判分；权限控制</p>
+</section>
+
+<nav class="doc-toc">
+  <h1>目　录</h1>
+  <ol>
+    <li class="lv1">1 课题基本概况</li><li class="lv2">1.1 项目简介</li><li class="lv2">1.2 项目组成员及任务分配</li>
+    <li class="lv1">2 引言</li><li class="lv2">2.1 课题研究背景</li><li class="lv2">2.2 课题研究意义</li><li class="lv2">2.3 课题可行性研究</li>
+    <li class="lv1">3 需求分析</li><li class="lv2">3.1 业务需求</li><li class="lv2">3.2 用户需求</li><li class="lv2">3.3 功能需求</li><li class="lv2">3.4 性能需求</li>
+    <li class="lv1">4 系统设计</li><li class="lv2">4.1 系统总体架构设计</li><li class="lv2">4.2 数据库设计（4.2.1 概念模型 / 4.2.2 逻辑结构 / 4.2.3 数据表设计）</li><li class="lv2">4.3 系统类图设计</li><li class="lv2">4.4 界面设计</li><li class="lv2">4.5 功能模块设计</li>
+    <li class="lv1">5 系统实现</li><li class="lv2">5.1 实现环境</li><li class="lv2">5.2 功能模块实现</li>
+    <li class="lv1">6 系统测试与部署</li><li class="lv2">6.1 测试环境</li><li class="lv2">6.2 测试目的</li><li class="lv2">6.3 测试用例</li><li class="lv2">6.4 系统部署</li>
+    <li class="lv1">7 总结与展望</li><li class="lv2">7.1 总结</li><li class="lv2">7.2 展望</li>
+  </ol>
+</nav>
+
+<h1>1 课题基本概况</h1>
+<h2>1.1 项目简介</h2>
+<p>本项目为《Java 程序设计》课程设计选题「基于 Java 的在线考试系统」，目标是开发一套可实际运行的 B/S 架构教学测验平台。客户端只需浏览器即可访问，服务端由 Tomcat 承载 Java Servlet，数据统一持久化到 MySQL 数据库。系统覆盖三类角色：管理员负责班级、师生账号、公告与日志；教师负责题库、组卷、发布考试、主观题批阅与成绩统计；学生负责在线答题、答案保存、交卷与个人成绩查询。</p>
+<p>技术选型为 Java（Servlet + JDBC）+ MySQL + HTML/CSS/JavaScript，采用注解方式注册 Servlet 与 Filter，前后端通过统一 JSON 接口交互。项目最终交付源码、数据库脚本、可部署 WAR、设计图、测试用例与记录、部署文档及本报告，全部文件位于 G 盘课程设计目录，不占用系统盘。</p>
+<div class="figure"><img src="{{IMG_01}}" alt="系统总体架构图"><p class="cap">图 1 系统总体架构图</p></div>
+
+<h2>1.2 项目组成员及任务分配</h2>
+<p>项目按分层与业务模块切分任务，做到职责到人到模块，详见下表；若为单人完成，可将角色合并后据实填写《个人任务认领与完成记录表》。</p>
+<table>
+<tr><th>角色</th><th>负责模块</th><th>主要交付物</th></tr>
+<tr><td>组长 / 后端 A</td><td>需求与总体设计、数据库设计、工具层、过滤器</td><td>建库脚本、DBUtil / PasswordUtil / JsonUtil、AuthFilter、设计文档</td></tr>
+<tr><td>后端 B</td><td>管理员端：用户、班级、公告、日志</td><td>4 个 DAO 与对应 Servlet、管理员页面联调</td></tr>
+<tr><td>后端 C</td><td>教师端：题库、试卷、考试、阅卷</td><td>QuestionDao / PaperDao / ExamDao、MarkServlet</td></tr>
+<tr><td>后端 D</td><td>学生端与核心链路：答题、保存、交卷判分、成绩</td><td>ScoreDao、ExamPageServlet、SaveAnswerServlet、SubmitExamServlet、ScoreQueryServlet</td></tr>
+<tr><td>前端 A</td><td>全局样式、登录页、管理员与教师页面</td><td>style.css、common.js、统一 UI 组件</td></tr>
+<tr><td>前端 B</td><td>学生页面与答题交互</td><td>examPage.html、examTimer.js、答题卡与倒计时</td></tr>
+<tr><td>测试 / 文档</td><td>集成测试、部署、报告与图表</td><td>smoke_test.sh、测试记录、部署文档、课程设计报告</td></tr>
+</table>
+<p>协作规则：使用 Git 管理版本，<code>main</code> 为主分支；类名与目录严格遵循《在线考试系统文件命名规则》；接口统一返回 <code>{ok, code, msg, data}</code>；数据库变更必须同步更新建库脚本与设计说明；每完成一个模块先跑冒烟测试再进入下一模块。</p>
+
+<h1>2 引言</h1>
+<h2>2.1 课题研究背景</h2>
+<p>单元测试、随堂测验与阶段性考试是检验教学效果的重要手段。传统纸质考试需要打印试卷、安排考场、人工收卷与阅卷，耗费大量人力与时间；成绩统计与错题整理依靠人工完成，效率较低，试卷也不易长期保存，不利于学生复盘复习。随着校园网络与信息化教学平台普及，把考试业务迁移到 Web 端已成为成本较低、见效较快的一种改进路径。</p>
+<h2>2.2 课题研究意义</h2>
+<p>从教学角度看，教师可以在线维护题库、自主组卷并发布考试，学生可在规定时间内完成答题，客观题由系统即时批改，主观题在线批阅后成绩自动汇总，显著缩短从考试到反馈的周期。从工程训练角度看，本课题覆盖 Servlet 生命周期与过滤器、JDBC 事务、数据库范式与约束、会话与权限控制、前后端异步交互等 Java Web 核心知识点，能完整锻炼分层设计、接口约定、安全防护与测试部署能力，具有较强的课程综合实践价值。</p>
+<h2>2.3 课题可行性研究</h2>
+<table>
+<tr><th>维度</th><th>论证结论</th></tr>
+<tr><td>技术可行性</td><td>Servlet + JDBC + MySQL + 原生前端均为课程已覆盖技术；客观题判分只需字符串归一化比较，无复杂算法风险</td></tr>
+<tr><td>环境可行性</td><td>JDK 8+（实测 JDK 25）、Tomcat 9、MySQL 5.7 均可在本机免费部署，编译产物为 WAR，部署简单</td></tr>
+<tr><td>数据可行性</td><td>10 张表即可覆盖全部业务实体与联系，字段编码约定清晰，数据量属课堂小规模</td></tr>
+<tr><td>经济与法律</td><td>全部使用开源免费组件，无授权费用；系统仅供教学测验与课程设计使用，不用于商用</td></tr>
+<tr><td>进度可行性</td><td>按 8 阶段推进，核心考试流程优先，日志与公告等拓展功能后置，时间可控</td></tr>
+</table>
+
+<h1>3 需求分析</h1>
+<h2>3.1 业务需求</h2>
+<p>整体业务流程为：管理员维护班级与师生账号；教师录入试题构建题库、挑题组卷并设置分值；教师选择试卷、设置起止时间与是否允许重考后发布考试；学生在开放时间段内进入答题页作答，系统服务端计时并定时保存答案；学生主动交卷或超时自动交卷后，系统自动批改单选、多选与判断题，简答题等待教师批阅；教师查看全体成绩并统计分布，学生查看个人成绩与作答详情。</p>
+<div class="figure"><img src="{{IMG_04}}" alt="业务流程图"><p class="cap">图 2 业务流程图（管理员 / 教师 / 学生 / 系统 四泳道）</p></div>
+<div class="figure"><img src="{{IMG_05}}" alt="数据流图"><p class="cap">图 3 系统数据流图（DFD）</p></div>
+<p>数据流图包含三类外部实体（管理员、教师、学生）、五个加工（1.0 登录鉴权、2.0 题库与组卷、3.0 考试发布、4.0 在线答题、5.0 判分与成绩）与四个数据存储（D1 用户/班级、D2 题库/试卷、D3 考试安排、D4 答卷/成绩），数据流均标注业务含义。</p>
+
+<h2>3.2 用户需求</h2>
+<table>
+<tr><th>角色</th><th>职责与权限</th><th>禁止项</th></tr>
+<tr><td>系统管理员（role=1）</td><td>管理全部师生账号、维护班级、发布公告、查看操作日志</td><td>不参与出题、考试与试卷批阅</td></tr>
+<tr><td>教师（role=2）</td><td>题库增删改查、组卷、发布考试、批阅主观题、查看与导出成绩</td><td>只能管理本人创建的试题、试卷与考试；不可管理用户与班级</td></tr>
+<tr><td>学生（role=3）</td><td>修改个人密码、查看考试列表、在线答题与交卷、查询成绩与作答详情</td><td>无试题、试卷、考试管理权限；不可查看他人成绩</td></tr>
+</table>
+<div class="figure"><img src="{{IMG_06}}" alt="用例图"><p class="cap">图 4 系统用例图</p></div>
+<p>用例描述包含前置条件、基本事件流与后置条件。例如 UC05 在线答题：前置条件为考试处于开放期且学生未提交（或允许重考）；事件流为进入答题页、服务端计时、作答、定时自动保存、主动或超时交卷；后置条件为答题明细与成绩记录以事务方式写入。UC05 包含 UC06 客观题自动判分，UC07 主观题批阅扩展 UC06（仅当试卷含简答题时触发）。</p>
+
+<h2>3.3 功能需求</h2>
+<table>
+<tr><th>模块</th><th>输入</th><th>处理</th><th>输出</th></tr>
+<tr><td>登录权限</td><td>账号、密码</td><td>加盐摘要比对、状态校验、会话重建、角色路由</td><td>角色主页或统一错误提示</td></tr>
+<tr><td>班级 / 用户管理</td><td>班级名称、账号信息</td><td>增删改查、重置密码、启停账号</td><td>列表与操作结果</td></tr>
+<tr><td>题库与组卷</td><td>题干、选项、答案、分值、难度、章节</td><td>按条件筛选、选题排序、设置单题分值、累加总分</td><td>题库列表与试卷</td></tr>
+<tr><td>考试发布</td><td>试卷、考试名称、起止时间、允许重考</td><td>按时间实时计算考试状态</td><td>考试列表（未开始/进行中/已结束）</td></tr>
+<tr><td>在线答题</td><td>学生作答内容</td><td>服务端倒计时、定时自动保存、答案 upsert</td><td>题目（不含答案）、剩余秒数、保存状态</td></tr>
+<tr><td>交卷判分</td><td>整卷答案</td><td>事务化写入、归一化比对、客观题计分</td><td>客观题得分与提交状态</td></tr>
+<tr><td>阅卷与成绩</td><td>主观题分数</td><td>重算总分、聚合统计、CSV 导出</td><td>成绩列表、详情、统计指标</td></tr>
+<tr><td>公告与日志</td><td>公告内容 / 关键操作</td><td>发布展示与留痕</td><td>首页公告、日志列表</td></tr>
+</table>
+<p>编码约定：角色 1/2/3、题型 1 单选 / 2 多选 / 3 判断 / 4 简答、难度 1/2/3、账号状态 0/1、提交状态 0/1、允许重考 0/1，全部在数据库与代码中保持一致。</p>
+
+<h2>3.4 性能需求</h2>
+<table>
+<tr><th>指标</th><th>可度量目标</th><th>保障措施</th></tr>
+<tr><td>并发能力</td><td>支持 ≥ 50 人同时在线答题</td><td>Servlet 无状态、无全局锁，连接即用即关，索引与唯一键减少锁竞争</td></tr>
+<tr><td>响应速度</td><td>常规接口 ≤ 500 ms（本机列表接口实测 &lt; 100 ms）</td><td>带索引查询、分页上限 200 行</td></tr>
+<tr><td>答案保存</td><td>定时保存 + 切换题目保存，断网不丢全部答案</td><td>唯一键 upsert，不依赖前端本地存储</td></tr>
+<tr><td>判分与统计</td><td>交卷即时出分；单场成绩统计 ≤ 1 s</td><td>单事务内遍历题目，聚合查询仅统计已交卷记录</td></tr>
+<tr><td>可靠性与安全性</td><td>交卷数据一致率 100%；越权访问 0 次；无明文口令与拼接 SQL</td><td>事务提交/回滚、AuthFilter、PreparedStatement、esc() 转义</td></tr>
+</table>
+
+<h1>4 系统设计</h1>
+<h2>4.1 系统总体架构设计</h2>
+<p>系统采用四层架构：表现层（HTML/CSS/JS）、控制层（Servlet + Filter）、数据访问层（DAO + 工具类 + 实体）、数据层（MySQL）。请求链路为「浏览器 → Tomcat → AuthFilter → Servlet → DAO → MySQL」，响应由 JsonUtil 统一序列化；页面级越权重定向登录页，接口级返回 401/403 JSON。控制层不写 SQL、DAO 不接触 HTTP 对象、前端不直接访问数据库，层间依赖单向且无循环。</p>
+
+<h2>4.2 数据库设计</h2>
+<h3>4.2.1 数据库概念模型</h3>
+<p>概念模型包含 10 个实体：班级、用户、试题、试卷、试卷试题关联、考试安排、学生答题记录、学生成绩总表、系统日志、通知公告。主要联系为：班级—用户 1:N；教师—试题 / 试卷 1:N；试卷—试题 M:N（经关联实体带顺序与分值）；试卷—考试 1:N；考试—学生 M:N（经成绩总表）；答题记录由考试、学生、试题三方确定；公告与日志分别关联用户。</p>
+<div class="figure"><img src="{{IMG_02}}" alt="E-R 图"><p class="cap">图 5 数据库 E-R 图</p></div>
+<h3>4.2.2 数据库逻辑结构设计</h3>
+<p>关系模式（主键、外键与唯一约束见下）：</p>
+<p class="noindent"><code>class(id, class_name, remark, create_time)</code>；<code>user(id, username UNIQUE, password, real_name, role, class_id FK, phone, status)</code>；<code>question(id, title, question_type, options, answer, score, difficulty, chapter, teacher_id FK)</code>；<code>paper(id, paper_name, total_score, time_limit, teacher_id FK)</code>；<code>paper_question(paper_id FK, question_id FK, sort, score, UNIQUE(paper_id, question_id))</code>；<code>exam(id, paper_id FK, exam_name, start_time, end_time, allow_retry, teacher_id FK)</code>；<code>student_exam_answer(exam_id FK, student_id FK, question_id FK, student_answer, is_right, score_got, UNIQUE 三元组)</code>；<code>student_exam_score(exam_id FK, student_id FK, total_score, submit_status, submit_time, start_answer_time, UNIQUE(exam_id, student_id))</code>；<code>sys_log(...)</code>；<code>notice(...)</code>。</p>
+<p>关系模式满足第三范式；<code>paper.total_score</code> 与 <code>student_exam_score.total_score</code> 为有意保留的派生冗余，由组卷与判分逻辑同步维护，用于避免统计时反复联表。</p>
+<h3>4.2.3 数据表设计</h3>
+<table>
+<tr><th>表名</th><th>主要字段</th><th>约束 / 说明</th></tr>
+<tr><td>class 班级表</td><td>id, class_name, remark, create_time</td><td>id 主键自增；class_name 非空</td></tr>
+<tr><td>user 用户表</td><td>id, username, password, real_name, role, class_id, phone, status</td><td>username 唯一；class_id 外键；密码存 S1$盐$SHA-256 摘要</td></tr>
+<tr><td>question 试题表</td><td>id, title, question_type, option_a~d, answer, score, difficulty, chapter, teacher_id</td><td>题型 1~4；teacher_id 为数据隔离依据</td></tr>
+<tr><td>paper 试卷表</td><td>id, paper_name, total_score, time_limit, remark, teacher_id</td><td>time_limit 单位分钟</td></tr>
+<tr><td>paper_question</td><td>paper_id, question_id, sort, score</td><td>联合唯一；paper_id 级联删除</td></tr>
+<tr><td>exam 考试安排表</td><td>id, paper_id, exam_name, start_time, end_time, allow_retry, teacher_id, status</td><td>状态按 NOW() 与起止时间实时计算</td></tr>
+<tr><td>student_exam_answer</td><td>exam_id, student_id, question_id, student_answer, is_right, score_got, submit_time</td><td>三元组唯一支持答案覆盖保存；主观题得分为 NULL 表示待批阅</td></tr>
+<tr><td>student_exam_score</td><td>exam_id, student_id, total_score, submit_status, submit_time, start_answer_time</td><td>联合唯一防重复交卷；start_answer_time 为服务端计时依据</td></tr>
+<tr><td>sys_log</td><td>id, user_id, username, operation, content, ip, create_time</td><td>记录登录、增删改、发布、交卷、批阅</td></tr>
+<tr><td>notice</td><td>id, title, content, author_id, create_time, status</td><td>status 控制上线 / 下线</td></tr>
+</table>
+
+<h2>4.3 系统类图设计</h2>
+<div class="figure"><img src="{{IMG_03}}" alt="系统类图"><p class="cap">图 6 系统类图（分层视图）</p></div>
+<p>所有业务 Servlet 继承抽象基类 <code>BaseServlet</code>，复用 <code>currentUser()</code>、参数解析与 <code>ok()/fail()</code> 统一响应；<code>AuthFilter</code> 横切全部请求并依赖 <code>UserDao</code> 实时核对账号；控制层依赖 8 个 DAO，DAO 依赖 <code>DBUtil</code> 与工具类，实体类作为层间数据载体。<code>DBUti</code> 为早期代码命名兼容别名，委托 <code>DBUtil</code> 实现。</p>
+
+<h2>4.4 界面设计</h2>
+<div class="figure"><img src="{{IMG_07}}" alt="界面原型图"><p class="cap">图 7 主要界面原型图</p></div>
+<p>界面统一采用卡片式布局：顶部角色导航栏由 <code>common.js</code> 按角色生成，主区域为内容卡片；表格、表单、徽标、模态框、Toast 提示复用同一套组件类。答题页为双栏结构，左侧是醒目倒计时横幅、按题型分组的答题卡（全局编号、已答与当前题颜色区分）、保存与交卷按钮，右侧为单题卡片与上一题/下一题导航。所有确认操作使用页面内 <code>confirmBox()</code> 弹窗，避免部分内嵌浏览器屏蔽原生 <code>confirm()</code>；列表渲染统一经 <code>esc()</code> 转义防止 XSS。</p>
+
+<h2>4.5 功能模块设计</h2>
+<h3>4.5.1 登录与权限控制模块设计</h3>
+<p>由 <code>LoginServlet</code>、<code>LogoutServlet</code>、<code>AuthFilter</code>、<code>PasswordUtil</code> 组成。登录时取盐重算 SHA-256 并常量时间比较，校验账号状态后使旧会话失效并重建会话（防会话固定攻击），按角色 302 跳转主页；失败记录「登录失败」日志并给出统一提示以防账号枚举。<code>AuthFilter</code> 映射覆盖全部角色页面、API 与旧版 Servlet 路径，每次请求从会话取用户后回查数据库，账号被禁用或角色变更立即失效。</p>
+<h3>4.5.2 考试与答题核心模块设计</h3>
+<p>由 <code>ExamPageServlet</code>、<code>SaveAnswerServlet</code>、<code>SubmitExamServlet</code>、<code>MarkServlet</code>、<code>ScoreDao</code> 组成。进入考试时记录首次答题时间，截止时间取 <code>min(start_answer_time + time_limit, exam.end_time)</code>，题目接口严格不返回参考答案；答案以三元组唯一键 upsert 保存且不影响提交状态，草稿不进入教师待批阅队列；交卷时再次做服务端时间、提交状态与重考标记校验，事务内完成逐题判分、明细写入与总成绩更新，异常统一回滚。</p>
+<h3>4.5.3 成绩统计与拓展模块设计</h3>
+<p><code>ScoreQueryServlet</code> 按考试聚合仅已交卷的成绩，给出最高分、最低分、平均分、逐题作答详情与 UTF-8 BOM 的 CSV 导出；教师端全部查询按 <code>teacher_id</code> 隔离。<code>NoticeServlet</code> 与 <code>LogServlet</code> 分别支撑公告发布展示与关键操作留痕，配合 <code>LogUtil</code> 在登录、增删改、发布考试、交卷、批阅等节点写入 <code>sys_log</code>。</p>
+
+<h1>5 系统实现</h1>
+<h2>5.1 实现环境</h2>
+<table>
+<tr><th>项</th><th>版本 / 路径</th></tr>
+<tr><td>操作系统</td><td>Windows 11 64 位</td></tr>
+<tr><td>JDK</td><td>JDK 25.0.4.1（源码按 Java 8 语法，兼容 JDK 8+），F:\jdk</td></tr>
+<tr><td>Web 容器</td><td>Apache Tomcat 9.0.111，G:\apache-tomcat-9.0.111，服务 Tomcat9</td></tr>
+<tr><td>数据库</td><td>MySQL 5.7.44，G:\mysqlchucun\MySQL57，服务 MySQL57_G，端口 3306</td></tr>
+<tr><td>依赖</td><td>mysql-connector-java-8.0.30.jar；编译期 javax.servlet-api-4.0.1.jar</td></tr>
+<tr><td>开发工具</td><td>文本编辑器 / IDEA + javac + jar；Git 版本管理；HeidiSQL 与浏览器版 dbmanager 辅助核对数据</td></tr>
+</table>
+<p>工程结构严格遵循命名规则：<code>src/com/exam/{entity,util,dao,filter,servlet}</code> 与 <code>webapp/{admin,teacher,student,css,js,WEB-INF}</code>，另设 <code>database/</code>、<code>lib/</code>、<code>dist/</code>、<code>docs/</code>、<code>tests/</code>。全项目共 38 个 Java 文件、16 个 HTML 页面，编译生成 39 个 class。</p>
+
+<h2>5.2 功能模块实现</h2>
+<h3>5.2.1 登录鉴权与数据访问层实现</h3>
+<p><code>DBUtil</code> 在静态块读取 classpath 下 <code>db.properties</code> 并显式 <code>Class.forName("com.mysql.cj.jdbc.Driver")</code> 注册驱动（JDK 25 下 Tomcat 的 WebappClassLoader 不自动完成 SPI 注册）；提供 <code>getConn()</code>、<code>close()</code> 与 <code>rollbackAndClose()</code>。<code>PasswordUtil</code> 以 <code>S1$16位盐$64位摘要</code> 格式存储口令，摘要由 <code>SHA-256(盐 + 明文 + PEPPER)</code> 计算并常量时间比较。所有 DAO 使用 <code>PreparedStatement</code>，配合 <code>JsonUtil</code> 完成实体到 JSON 的转换。</p>
+<h3>5.2.2 交卷与客观题自动判分实现</h3>
+<p>核心在 <code>SubmitExamServlet</code>：先校验考试状态、提交状态与截止时间，再开启事务遍历 <code>paper_question</code>。客观题通过 <code>normalize()</code> 去除空白与标点、统一大写、按字符排序后与参考答案比对，正确则记 <code>is_right=1</code> 并累加该题分值，错误记 0；简答题记 <code>is_right=NULL, score_got=NULL</code> 并计入待批阅数。随后 upsert <code>student_exam_score</code> 设置 <code>submit_status=1</code> 与交卷时间，写操作日志并提交事务；任何异常调用 <code>rollbackAndClose()</code> 回滚，保证明细与总成绩一致。</p>
+<h3>5.2.3 前端交互与自动保存实现</h3>
+<p><code>common.js</code> 提供 <code>api()</code> 统一请求封装（自动拼接 contextPath、401 跳转、非 JSON 响应提示）、<code>esc()</code> 转义、<code>toast()</code>、<code>showModal()</code> 与 <code>confirmBox()</code>；按角色生成导航。<code>examTimer.js</code> 基于服务端返回的 <code>remainingSeconds</code> 与 <code>serverTime</code> 展示倒计时，切换后台不失准，归零触发自动交卷。答题页在定时、切题与离开页面时调用 <code>/api/student/saveAnswer</code>，并维护本地 <code>answers</code> 映射以支持单题切换与整卷交卷。只读接口统一使用 GET，<code>BaseServlet.doPost</code> 兜底委托 <code>doGet</code>，避免误用 POST 时返回 HTML 405 错误页导致前端 JSON 解析失败。</p>
+
+<h1>6 系统测试与部署</h1>
+<h2>6.1 测试环境</h2>
+<p>测试在本机部署环境进行：Windows 11 + JDK 25 + Tomcat 9.0.111 + MySQL 5.7.44，测试数据由 <code>database/exam_system.sql</code> 初始化（3 个班级、4 个账号、8 道试题、2 套试卷、3 场考试、2 条公告）。工具为 <code>tests/smoke_test.sh</code>（curl + cookie jar 的接口自动化测试）、浏览器手工流程测试，以及 HeidiSQL / dbmanager 数据核对。</p>
+<h2>6.2 测试目的</h2>
+<p>验证三类角色的功能是否完整可用、权限边界是否有效、考试计时与防重复交卷是否可靠、异常与边界输入是否被正确处理，以及交卷事务的数据一致性；同时验证部署流程可复现，形成可核查的调试与测试记录。</p>
+<h2>6.3 测试用例</h2>
+<h3>6.3.1 登录与权限测试用例</h3>
+<table>
+<tr><th>编号</th><th>用例</th><th>预期结果</th><th>实测</th></tr>
+<tr><td>T01–T04</td><td>登录页访问、未登录访问页面/接口、错误密码登录</td><td>200 / 302 跳转 / 401 JSON / 302 error=1</td><td>通过</td></tr>
+<tr><td>T05–T07</td><td>admin、teacher、student 三角色登录</td><td>按角色跳转主页并下发有效会话</td><td>通过</td></tr>
+<tr><td>T08–T10</td><td>学生访问教师页面与接口、教师访问管理员接口</td><td>403 拒绝越权</td><td>通过</td></tr>
+</table>
+<h3>6.3.2 功能与边界测试用例</h3>
+<table>
+<tr><th>编号</th><th>用例</th><th>预期结果</th><th>实测</th></tr>
+<tr><td>T11–T21</td><td>11 个只读接口（班级、用户、公告、日志、题库、试卷、考试、成绩、个人信息）</td><td>返回 ok=true 的 JSON 数据</td><td>通过</td></tr>
+<tr><td>T22–T24</td><td>已交卷再次进入、题目接口不得含答案、未开始考试禁止进入</td><td>403 防重复作答 / 无 answer 字段 / 403 尚未开始</td><td>通过</td></tr>
+<tr><td>T25–T27</td><td>不存在考试 ID、非法分页参数、退出登录后调用接口</td><td>404 / 正常列表 / 401</td><td>通过</td></tr>
+<tr><td>B01–B10</td><td>组卷发布、答题保存、交卷判分、主观题批阅、成绩导出、禁用账号、修改本地时间等业务流程</td><td>主链路端到端跑通，事务一致、计分正确</td><td>通过</td></tr>
+</table>
+<h3>6.3.3 测试结果分析与自评</h3>
+<p>执行 <code>bash tests/smoke_test.sh</code>，26 项自动化断言全部通过（PASS=26，FAIL=0），手工流程 B01–B10 全部通过。调试期间定位并修复了后端草稿不可编译、未登录交卷 500、草稿进入待批阅、班级列为空、换卷不生效、教师越权、405 HTML 导致 JSON 解析失败、原生 confirm 被屏蔽导致无法交卷、JDK 25 驱动未注册、行数估算显示 0、MySQL 停服后接口 500 等 11 类问题，均已在回归中验证。</p>
+<p>自评：需求文档中高、中、低三级需求除可选验证码外全部实现；核心考试流程无阻塞缺陷；性能方面完成功能与接口回归但未进行 50 人并发压力测试；课程设计版本按要求不包含人脸识别等复杂防作弊功能。</p>
+<h2>6.4 系统部署</h2>
+<h3>6.4.1 部署环境</h3>
+<p>Tomcat 9.0.111 与 MySQL 5.7.44 均安装并运行在 G 盘，注册为 Windows 服务 <code>Tomcat9</code> 与 <code>MySQL57_G</code> 且设为自动启动；<code>setenv.bat</code> 指定 <code>JAVA_HOME</code>、<code>CATALINA_HOME/BASE</code> 与 <code>-Dfile.encoding=UTF-8</code> 及堆内存参数。</p>
+<h3>6.4.2 部署过程</h3>
+<ol>
+<li>导入数据库：<code>mysql -u root -p &lt; database/exam_system.sql</code>，并创建仅授权 <code>exam_system.*</code> 的专用账号 <code>examuser</code>。</li>
+<li>配置 <code>webapp/WEB-INF/classes/db.properties</code> 中的 URL、账号与口令；该文件含敏感信息已加入 <code>.gitignore</code>。</li>
+<li>编译：<code>javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")</code>。</li>
+<li>打包：<code>jar cvf dist/OnlineExamSystem.war -C webapp .</code>，将 WAR 复制到 Tomcat 的 <code>webapps/</code> 并重启服务。</li>
+<li>验证：访问 <code>http://localhost:8080/OnlineExamSystem/login.html</code>，用演示账号登录并执行冒烟测试脚本。</li>
+</ol>
+<div class="note"><p>部署校验清单：两个服务均为 Running 且自动启动；未登录访问管理页 302、调用接口 401；越权访问 403；数据库 10 张表齐全；登录接口返回有效会话。</p></div>
+
+<h1>7 总结与展望</h1>
+<h2>7.1 总结</h2>
+<p>本课题完成了从需求分析、数据库设计、分层架构设计、编码实现到测试部署的完整工程闭环。系统以 Java Servlet + JDBC + MySQL 实现三类角色共 12 个功能模块，建立 10 张数据表、编写 38 个 Java 源文件与 16 个页面，交付可编译源码、WAR 包、建库脚本、设计图、测试脚本与记录、部署文档和本报告。实现中重点解决了权限越权、明文口令、SQL 注入与 XSS、前端时间作弊、重复交卷、答题数据丢失与交卷数据不一致等典型问题：通过全局过滤器与实时账号核对、加盐摘要、参数化 SQL 与前端转义、服务端计时与截止时间校验、唯一键与提交状态、定时自动保存以及 JDBC 事务分别给出对应方案。测试阶段 26 项接口断言与主链路业务流程全部通过，达到课程设计的预期目标。</p>
+<p>课程设计过程中，最大的收获是理解了「分层与约定」对工程可维护性的价值：统一 JSON 响应、统一命名与编码约定、统一错误提示，使前后端联调与后续排错成本大幅下降；同时也认识到，涉及考试公平性的时间、答案与提交状态等关键状态必须放在服务端校验，前端展示只能作为辅助。</p>
+<h2>7.2 展望</h2>
+<p>后续可从以下方向继续完善：一是增加登录验证码与失败次数限制，进一步防范暴力破解；二是增加题库 Excel 批量导入、随机组卷与错题本，提升教师出题与学生复盘效率；三是引入连接池与并发压力测试，验证几十人同时答题时的稳定性；四是补充防切屏、防复制等轻量防作弊手段与成绩可视化图表；五是引入 Spring Boot、MyBatis 等主流框架重构分层，向工程化项目演进。上述功能均可在现有分层结构与接口约定下增量扩展，不影响已实现的核心考试流程。</p>
+</body>
+</html>

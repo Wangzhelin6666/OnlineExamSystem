@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>操作日志 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>系统操作日志（最近 100 条）</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="load()">刷新</button></div>
+                <div class="card-body table-wrap">
+                    <table class="table">
+                        <thead><tr><th>编号</th><th>操作人</th><th>操作类型</th><th>操作详情</th><th>IP 地址</th><th>时间</th></tr></thead>
+                        <tbody id="tbody"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+async function load() {
+    const list = await api('/api/admin/logs', { limit: 100 }, 'GET');
+    document.getElementById('tbody').innerHTML = list.length ? list.map(l =>
+        '<tr><td>' + l.id + '</td><td>' + esc(l.username || '游客') + '</td>'
+        + '<td><span class="badge badge-primary">' + esc(l.operation) + '</span></td>'
+        + '<td>' + esc(l.content || '-') + '</td><td>' + esc(l.ip || '-') + '</td><td>' + fmt(l.createTime) + '</td></tr>'
+    ).join('') : '<tr><td colspan="6" class="empty">暂无日志</td></tr>';
+}
+(async function () {
+    await initPage('操作日志', 'log', 1);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

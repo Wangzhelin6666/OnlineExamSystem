@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>成绩查询 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content" id="content"><div class="empty">加载中...</div></main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
+const params = new URLSearchParams(location.search);
+const examId = Number(params.get('examId') || 0);
+const justSubmitted = params.get('submitted') === '1';
+
+function renderList(list) {
+    let html = '';
+    if (justSubmitted) html += '<div class="alert alert-success">交卷成功！客观题已自动判分，简答题由教师批阅后可查看完整成绩。</div>';
+    html += '<div class="card"><div class="card-header"><h3>我的考试成绩</h3></div><div class="card-body table-wrap">'
+        + '<table class="table"><thead><tr><th>考试名称</th><th>试卷</th><th>总分</th><th>我的得分</th><th>提交状态</th><th>交卷时间</th><th>批阅状态</th><th class="text-right">操作</th></tr></thead><tbody>';
+    html += list.length ? list.map(r =>
+        '<tr><td><b>' + esc(r.examName) + '</b></td><td>' + esc(r.paperName) + '</td>'
+        + '<td>' + r.fullScore + ' 分</td><td><b>' + (r.submitStatus == 1 ? r.totalScore : '-') + '</b></td>'
+        + '<td>' + (r.submitStatus == 1 ? '<span class="badge badge-success">已提交</span>' : '<span class="badge badge-warning">未提交</span>') + '</td>'
+        + '<td>' + fmt(r.submitTime) + '</td>'
+        + '<td>' + (r.pendingCount > 0 ? '<span class="badge badge-warning">简答题待批阅</span>' : '<span class="badge badge-success">已完成</span>') + '</td>'
+        + '<td class="text-right">' + (r.submitStatus == 1
+            ? '<button class="btn btn-primary btn-sm" onclick="detail(' + r.examId + ')">作答详情</button>'
+            : '<a class="btn btn-secondary btn-sm" href="examList.html">去考试</a>') + '</td></tr>'
+    ).join('') : '<tr><td colspan="8" class="empty">暂无成绩记录，请参加考试后查看</td></tr>';
+    html += '</tbody></table></div></div>';
+    document.getElementById('content').innerHTML = html;
+}
+
+async function detail(id) {
+    const d = await api('/api/student/scores', { action: 'detail', examId: id }, 'GET');
+    const pending = d.answers.filter(a => a.scoreGot === null).length;
+    let html = '';
+    if (justSubmitted) html += '<div class="alert alert-success">' + esc((d.answers.some(a => a.questionType === 4) ? '交卷成功，简答题等待教师批阅。' : '交卷成功，成绩已自动结算。')) + '</div>';
+    html += '<div style="margin-bottom:14px"><button class="btn btn-secondary btn-sm" onclick="renderList(cachedList)">&larr; 返回成绩列表</button></div>'
+        + '<div class="card"><div class="card-header"><h3>' + esc(d.exam.examName) + ' - 成绩详情</h3>'
+        + '<span class="badge badge-primary">得分 ' + d.score + ' / ' + d.exam.totalScore + ' 分</span></div>'
+        + '<div class="card-body">'
+        + '<div class="alert alert-info">交卷时间：' + fmt(d.submitTime)
+        + (pending > 0 ? '　|　还有 ' + pending + ' 道简答题待教师批阅，总分可能更新' : '　|　全部题目已批阅完成') + '</div>';
+    html += d.answers.map((a, i) =>
+        '<div class="answer-item"><div class="q-title">' + (i + 1) + '. [' + TYPE_TEXT[a.questionType] + '] ' + esc(a.title) + '</div>'
+        + '<div style="font-size:13px">我的作答：<b>' + esc(a.studentAnswer || '（未作答）') + '</b>'
+        + (a.referenceAnswer !== null && a.referenceAnswer !== undefined
+            ? '　|　参考答案：<span class="answer-correct">' + esc(a.referenceAnswer) + '</span>' : '　|　参考答案：待批阅后显示') + '</div>'
+        + '<div class="answer-meta"><span>得分：<b>' + (a.scoreGot === null ? '待批阅' : a.scoreGot + ' / ' + a.fullScore) + '</b></span>'
+        + '<span class="' + (a.isRight === 1 ? 'answer-correct' : (a.isRight === 0 ? 'answer-wrong' : '')) + '">'
+        + (a.isRight === null ? '主观题' : (a.isRight === 1 ? '回答正确' : '回答错误')) + '</span></div></div>'
+    ).join('');
+    html += '</div></div>';
+    document.getElementById('content').innerHTML = html;
+}
+
+let cachedList = [];
+(async function () {
+    await initPage('成绩查询', 'result', 3);
+    try {
+        cachedList = await api('/api/student/scores');
+        if (examId && justSubmitted) await detail(examId);
+        else renderList(cachedList);
+    } catch (e) {
+        document.getElementById('content').innerHTML = '<div class="alert alert-danger">' + esc(e.message) + '</div>';
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>用户管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>师生账号管理</h3>
+                    <button class="btn btn-primary" onclick="openForm()">+ 新增账号</button>
+                </div>
+                <div class="card-body">
+                    <div class="filter-bar" style="margin-bottom:16px">
+                        <select class="select" id="fRole" onchange="load()">
+                            <option value="">全部角色</option>
+                            <option value="1">管理员</option><option value="2">教师</option><option value="3">学生</option>
+                        </select>
+                        <select class="select" id="fClass" onchange="load()"><option value="">全部班级</option></select>
+                        <input class="input" id="fKeyword" placeholder="搜索账号 / 姓名 / 电话" onkeydown="if(event.key==='Enter')load()">
+                        <button class="btn btn-secondary" onclick="load()">查询</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th>编号</th><th>登录账号</th><th>姓名</th><th>角色</th><th>班级</th><th>电话</th><th>状态</th><th>创建时间</th><th class="text-right">操作</th></tr></thead>
+                            <tbody id="tbody"><tr><td colspan="9" class="empty">加载中...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+const ROLE_TEXT = { 1: '管理员', 2: '教师', 3: '学生' };
+let users = [], classes = [];
+async function load() {
+    users = await api('/api/admin/users', {
+        role: document.getElementById('fRole').value,
+        classId: document.getElementById('fClass').value,
+        keyword: document.getElementById('fKeyword').value.trim()
+    });
+    document.getElementById('tbody').innerHTML = users.length ? users.map(u =>
+        '<tr><td>' + u.id + '</td><td><b>' + esc(u.username) + '</b></td><td>' + esc(u.realName) + '</td>'
+        + '<td><span class="badge badge-info">' + ROLE_TEXT[u.role] + '</span></td>'
+        + '<td>' + esc(u.className || '-') + '</td><td>' + esc(u.phone || '-') + '</td>'
+        + '<td>' + (u.status === 1 ? '<span class="badge badge-success">正常</span>' : '<span class="badge badge-danger">禁用</span>') + '</td>'
+        + '<td>' + fmt(u.createTime) + '</td><td class="text-right"><div class="btn-group">'
+        + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + u.id + ')">编辑</button>'
+        + '<button class="btn btn-secondary btn-sm" onclick="resetPwd(' + u.id + ')">重置密码</button>'
+        + '<button class="btn btn-secondary btn-sm" onclick="toggleStatus(' + u.id + ',' + u.status + ')">' + (u.status === 1 ? '禁用' : '启用') + '</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + u.id + ')">删除</button>'
+        + '</div></td></tr>'
+    ).join('') : '<tr><td colspan="9" class="empty">没有符合条件的用户</td></tr>';
+}
+function openForm(id) {
+    const u = id ? users.find(x => x.id === id) : { username: '', realName: '', role: 3, classId: '', phone: '', status: 1 };
+    const classOpts = classes.map(c => '<option value="' + c.id + '"' + (u.classId == c.id ? ' selected' : '') + '>' + esc(c.className) + '</option>').join('');
+    showModal('<div class="modal-header"><h3>' + (id ? '编辑用户' : '新增用户') + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="userForm"><div class="modal-body">'
+        + '<div class="form-row"><div class="form-group"><label>登录账号 *</label><input class="input" name="username" value="' + esc(u.username) + '" ' + (id ? 'disabled' : 'required') + '></div>'
+        + '<div class="form-group"><label>真实姓名</label><input class="input" name="realName" value="' + esc(u.realName) + '"></div></div>'
+        + '<div class="form-row"><div class="form-group"><label>角色 *</label><select class="select" name="role" onchange="toggleClassField()">'
+        + '<option value="1"' + (u.role == 1 ? ' selected' : '') + '>管理员</option>'
+        + '<option value="2"' + (u.role == 2 ? ' selected' : '') + '>教师</option>'
+        + '<option value="3"' + (u.role == 3 ? ' selected' : '') + '>学生</option></select></div>'
+        + '<div class="form-group" id="classField"><label>所属班级</label><select class="select" name="classId"><option value="">请选择</option>' + classOpts + '</select></div></div>'
+        + (id ? '' : '<div class="form-group"><label>初始密码（默认 123456）</label><input class="input" name="password" value="123456"></div>')
+        + '<div class="form-group"><label>联系电话</label><input class="input" name="phone" value="' + esc(u.phone) + '"></div>'
+        + (id ? '<div class="form-group"><label>账号状态</label><select class="select" name="status"><option value="1"' + (u.status == 1 ? ' selected' : '') + '>正常</option><option value="0"' + (u.status == 0 ? ' selected' : '') + '>禁用</option></select></div>' : '')
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
+    toggleClassField();
+    document.getElementById('userForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        f.append('action', id ? 'update' : 'add');
+        if (id) f.append('id', id);
+        try {
+            await api('/api/admin/users', Object.fromEntries(f));
+            hideModal(); toast('保存成功'); load();
+        } catch (err) { toast(err.message, 'error'); }
+    };
+}
+function toggleClassField() {
+    const role = document.querySelector('[name=role]');
+    if (role) document.getElementById('classField').style.display = role.value === '3' ? '' : 'none';
+}
+function resetPwd(id) {
+    showModal('<div class="modal-header"><h3>重置登录密码</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="pwdResetForm"><div class="modal-body">'
+        + '<div class="form-group"><label>新密码（至少 6 位，默认 123456）</label>'
+        + '<input class="input" type="password" name="password" value="123456" minlength="6" maxlength="30" required></div>'
+        + '<div class="form-group"><label>确认新密码</label>'
+        + '<input class="input" type="password" name="confirm" value="123456" minlength="6" maxlength="30" required></div>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">确认重置</button></div></form>');
+    document.getElementById('pwdResetForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = e.target;
+        if (f.password.value !== f.confirm.value) { toast('两次输入的密码不一致', 'error'); return; }
+        try {
+            const res = await api('/api/admin/users', { action: 'resetPwd', id: id, password: f.password.value });
+            hideModal(); toast(res || '密码已重置');
+        } catch (err) { toast(err.message, 'error'); }
+    };
+}
+async function toggleStatus(id, status) {
+    try {
+        await api('/api/admin/users', { action: 'status', id: id, status: status === 1 ? 0 : 1 });
+        toast('状态已更新'); load();
+    } catch (e) { toast(e.message, 'error'); }
+}
+async function del(id) {
+    if (!await confirmBox('确定删除该账号？已有业务关联的账号不能删除，建议改为禁用。')) return;
+    try {
+        await api('/api/admin/users', { action: 'delete', id: id });
+        toast('删除成功'); load();
+    } catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('用户管理', 'user', 1);
+    try {
+        classes = await api('/api/admin/classes');
+        const sel = document.getElementById('fClass');
+        classes.forEach(c => sel.insertAdjacentHTML('beforeend', '<option value="' + c.id + '">' + esc(c.className) + '</option>'));
+        await load();
+    } catch (e) { toast(e.message, 'error'); }
+})();
+</script>
+</body>
+</html>

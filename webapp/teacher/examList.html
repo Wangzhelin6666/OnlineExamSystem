@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>考试管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>已发布考试</h3><button class="btn btn-primary" onclick="openForm()">+ 发布考试</button></div>
+                <div class="card-body table-wrap">
+                    <table class="table">
+                        <thead><tr><th>编号</th><th>考试名称</th><th>试卷</th><th>开始时间</th><th>结束时间</th><th>时长</th><th>允许重考</th><th>状态</th><th>已交卷</th><th class="text-right">操作</th></tr></thead>
+                        <tbody id="tbody"><tr><td colspan="10" class="empty">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+const STATUS_TEXT = { 0: '未开始', 1: '进行中', 2: '已结束' };
+const STATUS_CLASS = { 0: 'badge-warning', 1: 'badge-success', 2: 'badge-muted' };
+let exams = [], papers = [];
+async function load() {
+    exams = await api('/api/teacher/exams');
+    document.getElementById('tbody').innerHTML = exams.length ? exams.map(e =>
+        '<tr><td>' + e.id + '</td><td><b>' + esc(e.examName) + '</b></td><td>' + esc(e.paperName) + '</td>'
+        + '<td>' + fmt(e.startTime) + '</td><td>' + fmt(e.endTime) + '</td><td>' + e.timeLimit + ' 分钟</td>'
+        + '<td>' + (e.allowRetry == 1 ? '允许' : '不允许') + '</td>'
+        + '<td><span class="badge ' + STATUS_CLASS[e.status] + '">' + STATUS_TEXT[e.status] + '</span></td>'
+        + '<td>' + e.submitted + ' / ' + e.attendees + '</td>'
+        + '<td class="text-right"><div class="btn-group">'
+        + '<a class="btn btn-secondary btn-sm" href="scoreStat.html?examId=' + e.id + '">成绩</a>'
+        + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + e.id + ')">编辑</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + e.id + ')">删除</button></div></td></tr>'
+    ).join('') : '<tr><td colspan="10" class="empty">暂无考试，点击右上角发布</td></tr>';
+}
+function openForm(id) {
+    const e = id ? exams.find(x => x.id === id) : {
+        examName: '', paperId: papers.length ? papers[0].id : '',
+        startTime: nowLocalInput(5), endTime: nowLocalInput(60 * 24 * 7), allowRetry: 0
+    };
+    const paperOpts = papers.map(p =>
+        '<option value="' + p.id + '"' + (p.id == e.paperId ? ' selected' : '') + '>'
+        + esc(p.paperName) + '（' + p.totalScore + '分 / ' + p.timeLimit + '分钟）</option>').join('');
+    showModal('<div class="modal-header"><h3>' + (id ? '编辑考试' : '发布考试') + '</h3>'
+        + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="eForm"><div class="modal-body">'
+        + '<div class="form-group"><label>考试名称 *</label><input class="input" name="examName" value="' + esc(e.examName) + '" required></div>'
+        + '<div class="form-group"><label>选择试卷 *' + (id && e.submitted > 0 ? '（已有学生交卷，不可更换）' : '') + '</label>'
+        + '<select class="select" name="paperId" required' + (id && e.submitted > 0 ? ' disabled' : '') + '>' + paperOpts + '</select>'
+        + (id && e.submitted > 0 ? '<input type="hidden" name="paperId" value="' + e.paperId + '">' : '') + '</div>'
+        + '<div class="form-row"><div class="form-group"><label>开始时间 *</label><input class="input" type="datetime-local" name="startTime" value="' + esc(e.startTime) + '" required></div>'
+        + '<div class="form-group"><label>结束时间 *</label><input class="input" type="datetime-local" name="endTime" value="' + esc(e.endTime) + '" required></div></div>'
+        + '<div class="form-group"><label>是否允许重考</label><select class="select" name="allowRetry">'
+        + '<option value="0"' + (e.allowRetry == 0 ? ' selected' : '') + '>不允许（提交后不可再作答）</option>'
+        + '<option value="1"' + (e.allowRetry == 1 ? ' selected' : '') + '>允许重考</option></select></div>'
+        + '<div class="alert alert-info" style="margin-bottom:0">提示：学生进入考试后，系统会记录开始答题时间，按试卷时长与考试结束时间中较早者倒计时并校验交卷。</div>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
+    document.getElementById('eForm').onsubmit = async function (ev) {
+        ev.preventDefault();
+        const f = new FormData(ev.target);
+        f.append('action', id ? 'update' : 'add');
+        if (id) f.append('id', id);
+        try { await api('/api/teacher/exams', Object.fromEntries(f)); hideModal(); toast('保存成功'); load(); }
+        catch (err) { toast(err.message, 'error'); }
+    };
+}
+async function del(id) {
+    if (!await confirmBox('确定删除该考试？已有学生作答记录的考试无法删除。')) return;
+    try { await api('/api/teacher/exams', { action: 'delete', id: id }); toast('删除成功'); load(); }
+    catch (e) { toast(e.message, 'error'); }
+}
+(async function () {
+    await initPage('考试管理', 'exam', 2);
+    try {
+        papers = await api('/api/teacher/papers');
+        await load();
+    } catch (e) { toast(e.message, 'error'); }
+})();
+</script>
+</body>
+</html>

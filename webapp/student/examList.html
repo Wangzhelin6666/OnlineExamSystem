@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>考试列表 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content" id="content"><div class="empty">加载中...</div></main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+const STATUS_TEXT = { 0: '未开始', 1: '进行中', 2: '已结束' };
+const STATUS_CLASS = { 0: 'badge-warning', 1: 'badge-success', 2: 'badge-muted' };
+function card(e) {
+    const submitted = e.submitStatus === 1;
+    let action = '';
+    if (e.canEnter) {
+        action = '<a class="btn btn-primary" href="examPage.html?examId=' + e.id + '">'
+            + (submitted ? '重新作答' : '进入考试') + '</a>';
+    } else if (submitted) {
+        action = '<a class="btn btn-secondary" href="result.html?examId=' + e.id + '">查看成绩</a>';
+    } else {
+        action = '<button class="btn btn-secondary" disabled>暂不可进入</button>';
+    }
+    return '<div class="exam-card"><div>'
+        + '<div class="exam-card-title">' + esc(e.examName)
+        + ' <span class="badge ' + STATUS_CLASS[e.status] + '">' + STATUS_TEXT[e.status] + '</span>'
+        + (submitted ? ' <span class="badge badge-info">已交卷</span>' : '') + '</div>'
+        + '<div class="exam-card-meta"><span>试卷：' + esc(e.paperName) + '</span>'
+        + '<span>开始：' + fmt(e.startTime) + '</span><span>结束：' + fmt(e.endTime) + '</span>'
+        + '<span>时长：' + e.timeLimit + ' 分钟</span><span>总分：' + e.totalScore + ' 分</span>'
+        + '<span>重考：' + (e.allowRetry == 1 ? '允许' : '不允许') + '</span>'
+        + (submitted ? '<span>我的得分：<b>' + e.myScore + '</b>'
+            + (e.pendingCount > 0 ? '（简答题待批阅）' : '') + '</span>' : '')
+        + '</div></div><div>' + action + '</div></div>';
+}
+async function load() {
+    const exams = await api('/api/student/exams');
+    const groups = [
+        { title: '进行中', status: 1 },
+        { title: '未开始', status: 0 },
+        { title: '已结束', status: 2 }
+    ];
+    let html = '';
+    groups.forEach(g => {
+        const rows = exams.filter(e => e.status === g.status);
+        html += '<div class="section-title">' + g.title + '<span class="count">' + rows.length + ' 场</span></div>';
+        html += rows.length ? rows.map(card).join('')
+            : '<div class="card"><div class="empty" style="padding:18px">暂无' + g.title + '的考试</div></div>';
+    });
+    document.getElementById('content').innerHTML = html;
+}
+(async function () {
+    await initPage('考试列表', 'examList', 3);
+    load().catch(e => toast(e.message, 'error'));
+})();
+</script>
+</body>
+</html>

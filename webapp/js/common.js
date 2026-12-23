@@ -1,0 +1,239 @@
+/* ============================================================
+   在线考试系统公共前端工具
+   ============================================================ */
+(function (global) {
+    'use strict';
+
+    function getCtx() {
+        const p = location.pathname;
+        let m = p.match(/^(.*?)\/(?:admin|teacher|student)\/[^/]*$/);
+        if (m) return m[1];
+        m = p.match(/^(.*?)\/login\.html$/);
+        return m ? m[1] : '';
+    }
+
+    const CTX = getCtx();
+
+    async function api(path, data, method) {
+        method = method || (data ? 'POST' : 'GET');
+        let url = CTX + path;
+        const options = { method: method, credentials: 'same-origin' };
+        if (method === 'GET') {
+            if (data) {
+                const qs = new URLSearchParams();
+                Object.keys(data).forEach(function (k) {
+                    if (data[k] !== null && data[k] !== undefined && data[k] !== '') qs.append(k, data[k]);
+                });
+                if (qs.toString()) url += '?' + qs.toString();
+            }
+        } else {
+            const body = new URLSearchParams();
+            Object.keys(data || {}).forEach(function (k) {
+                if (data[k] !== null && data[k] !== undefined) body.append(k, data[k]);
+            });
+            options.headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+            options.body = body.toString();
+        }
+        let resp;
+        try {
+            resp = await fetch(url, options);
+        } catch (e) {
+            toast('网络连接失败，请检查服务是否运行', 'error');
+            throw new Error('网络连接失败');
+        }
+        if (resp.status === 401) {
+            location.href = CTX + '/login.html';
+            throw new Error('登录已过期');
+        }
+        let result;
+        try {
+            result = await resp.json();
+        } catch (e) {
+            console.error('[api] 非 JSON 响应', resp.status, url);
+            throw new Error('服务器返回异常（HTTP ' + resp.status + '，' + url + '）');
+        }
+        if (!resp.ok || !result.ok) throw new Error(result.msg || '请求失败（HTTP ' + resp.status + '）');
+        return result.data;
+    }
+
+    function esc(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function fmt(value) {
+        if (!value) return '-';
+        let s = String(value).replace('T', ' ');
+        if (s.length > 16) s = s.substring(0, 16);
+        return s;
+    }
+
+    function nowLocalInput(offsetMinutes) {
+        const d = new Date(Date.now() + (offsetMinutes || 0) * 60000);
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+            + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function toast(message, type) {
+        let box = document.getElementById('toastBox');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'toastBox';
+            box.className = 'toast-container';
+            document.body.appendChild(box);
+        }
+        const el = document.createElement('div');
+        el.className = 'toast ' + (type || 'success');
+        el.textContent = message;
+        box.appendChild(el);
+        setTimeout(function () { el.remove(); }, 2800);
+    }
+
+    const NAVS = {
+        1: [
+            { key: 'home', icon: '⌂', label: '首页', href: '/admin/home.html' },
+            { key: 'class', icon: '▤', label: '班级管理', href: '/admin/classList.html' },
+            { key: 'user', icon: '◈', label: '用户管理', href: '/admin/userList.html' },
+            { key: 'notice', icon: '⚑', label: '公告管理', href: '/admin/noticeList.html' },
+            { key: 'log', icon: '◷', label: '操作日志', href: '/admin/logList.html' }
+        ],
+        2: [
+            { key: 'home', icon: '⌂', label: '首页', href: '/teacher/home.html' },
+            { key: 'question', icon: '✎', label: '试题管理', href: '/teacher/questionList.html' },
+            { key: 'paper', icon: '▣', label: '试卷管理', href: '/teacher/paperList.html' },
+            { key: 'exam', icon: '◷', label: '考试管理', href: '/teacher/examList.html' },
+            { key: 'mark', icon: '✓', label: '主观题阅卷', href: '/teacher/mark.html' },
+            { key: 'score', icon: '▦', label: '成绩统计', href: '/teacher/scoreStat.html' }
+        ],
+        3: [
+            { key: 'home', icon: '⌂', label: '首页', href: '/student/home.html' },
+            { key: 'examList', icon: '▤', label: '考试列表', href: '/student/examList.html' },
+            { key: 'result', icon: '▦', label: '成绩查询', href: '/student/result.html' }
+        ]
+    };
+    const ROLE_NAMES = { 1: '系统管理员', 2: '教师', 3: '学生' };
+
+    let currentProfile = null;
+    function getProfile() { return currentProfile; }
+
+    function showModal(html, large) {
+        let box = document.getElementById('globalModal');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'globalModal';
+            box.className = 'modal-backdrop';
+            document.body.appendChild(box);
+        }
+        box.innerHTML = '<div class="modal' + (large ? ' modal-lg' : '') + '">' + html + '</div>';
+        box.classList.add('show');
+        box.onclick = function (e) { if (e.target === box) hideModal(); };
+    }
+
+    function hideModal() {
+        const box = document.getElementById('globalModal');
+        if (box) { box.classList.remove('show'); box.innerHTML = ''; }
+    }
+
+    /** 页面内确认弹窗，替代原生 confirm（部分内嵌浏览器/iframe 会屏蔽原生弹窗） */
+    function confirmBox(message) {
+        return new Promise(function (resolve) {
+            showModal(
+                '<div class="modal-header"><h3>请确认</h3><button class="modal-close" id="confirmCloseBtn">&times;</button></div>'
+                + '<div class="modal-body"><p style="margin:0;font-size:14px;color:#334155">' + esc(message) + '</p></div>'
+                + '<div class="modal-footer">'
+                + '<button type="button" class="btn btn-secondary" id="confirmCancelBtn">取消</button>'
+                + '<button type="button" class="btn btn-primary" id="confirmOkBtn">确定</button>'
+                + '</div>');
+            const done = function (v) { hideModal(); resolve(v); };
+            document.getElementById('confirmCancelBtn').onclick = function () { done(false); };
+            document.getElementById('confirmCloseBtn').onclick = function () { done(false); };
+            document.getElementById('confirmOkBtn').onclick = function () { done(true); };
+            const box = document.getElementById('globalModal');
+            box.onclick = function (e) { if (e.target === box) done(false); };
+            document.getElementById('confirmOkBtn').focus();
+        });
+    }
+
+    function openPasswordModal() {
+        showModal(
+            '<div class="modal-header"><h3>修改登录密码</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+            + '<form id="pwdForm"><div class="modal-body">'
+            + '<div class="form-group"><label>原密码</label><input class="input" type="password" name="oldPassword" required></div>'
+            + '<div class="form-group"><label>新密码（6-30 位）</label><input class="input" type="password" name="newPassword" required minlength="6" maxlength="30"></div>'
+            + '<div class="form-group"><label>确认新密码</label><input class="input" type="password" name="confirmPassword" required minlength="6" maxlength="30"></div>'
+            + '</div><div class="modal-footer">'
+            + '<button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+            + '<button type="submit" class="btn btn-primary">保存</button>'
+            + '</div></form>');
+        document.getElementById('pwdForm').onsubmit = async function (e) {
+            e.preventDefault();
+            const f = e.target;
+            if (f.newPassword.value !== f.confirmPassword.value) {
+                toast('两次输入的新密码不一致', 'error'); return;
+            }
+            try {
+                await api('/api/common/changePassword', {
+                    oldPassword: f.oldPassword.value,
+                    newPassword: f.newPassword.value
+                });
+                hideModal();
+                toast('密码修改成功');
+                f.reset();
+            } catch (err) { toast(err.message, 'error'); }
+        };
+    }
+
+    async function initPage(title, activeKey, expectedRole) {
+        try {
+            currentProfile = await api('/api/common/profile');
+        } catch (e) { return null; }
+        const role = currentProfile.role;
+        if (expectedRole && Number(expectedRole) !== Number(role)) {
+            const folder = role === 1 ? 'admin' : (role === 2 ? 'teacher' : 'student');
+            location.href = CTX + '/' + folder + '/home.html';
+            return null;
+        }
+        const navs = NAVS[role] || [];
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar) {
+            let html = '<div class="sidebar-brand"><div class="mark">考</div><span>在线考试系统</span></div>';
+            html += '<div class="sidebar-section">功能菜单</div><nav class="sidebar-nav">';
+            navs.forEach(function (n) {
+                html += '<a class="nav-item' + (n.key === activeKey ? ' active' : '') + '" href="' + CTX + n.href + '">'
+                    + '<span class="icon">' + n.icon + '</span><span>' + n.label + '</span></a>';
+            });
+            html += '</nav><div class="sidebar-footer">Java Servlet + MySQL<br>B/S 架构教学版</div>';
+            sidebar.innerHTML = html;
+        }
+        const topbar = document.getElementById('topbar');
+        if (topbar) {
+            const initial = (currentProfile.realName || currentProfile.username || 'U').slice(0, 1);
+            topbar.innerHTML = '<div class="topbar-title">' + esc(title) + '</div>'
+                + '<div class="topbar-right">'
+                + '<span class="badge badge-primary">' + esc(ROLE_NAMES[role] || '用户') + '</span>'
+                + '<div class="user-chip"><span class="avatar">' + esc(initial) + '</span>'
+                + esc(currentProfile.realName || currentProfile.username) + '</div>'
+                + '<button class="btn btn-secondary btn-sm" onclick="openPasswordModal()">修改密码</button>'
+                + '<a class="btn btn-ghost btn-sm" href="' + CTX + '/logout">退出</a>'
+                + '</div>';
+        }
+        return currentProfile;
+    }
+
+    global.CTX = CTX;
+    global.api = api;
+    global.esc = esc;
+    global.fmt = fmt;
+    global.nowLocalInput = nowLocalInput;
+    global.toast = toast;
+    global.initPage = initPage;
+    global.getProfile = getProfile;
+    global.showModal = showModal;
+    global.hideModal = hideModal;
+    global.confirmBox = confirmBox;
+    global.openPasswordModal = openPasswordModal;
+    global.ROLE_NAMES = ROLE_NAMES;
+})(window);
