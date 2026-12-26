@@ -75,8 +75,9 @@ public class ExamDao {
         try {
             conn = DBUtil.getConn();
             pst = conn.prepareStatement(
-                    "INSERT INTO exam(paper_id,exam_name,start_time,end_time,allow_retry,teacher_id,status) "
-                    + "VALUES(?,?,?,?,?,?,?)");
+                    "INSERT INTO exam(paper_id,exam_name,start_time,end_time,allow_retry,teacher_id,status,"
+                    + "subject_id,anti_cheat,max_violations,shuffle_questions,show_answer,exam_desc) "
+                    + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
             pst.setInt(1, e.getPaperId());
             pst.setString(2, e.getExamName());
             pst.setTimestamp(3, new java.sql.Timestamp(e.getStartTime().getTime()));
@@ -84,6 +85,12 @@ public class ExamDao {
             pst.setInt(5, e.getAllowRetry() == null ? 0 : e.getAllowRetry());
             pst.setInt(6, e.getTeacherId());
             pst.setInt(7, computeStatus(e));
+            pst.setObject(8, e.getSubjectId());
+            pst.setInt(9, e.getAntiCheat() == null ? 1 : e.getAntiCheat());
+            pst.setInt(10, e.getMaxViolations() == null ? 3 : e.getMaxViolations());
+            pst.setInt(11, e.getShuffleQuestions() == null ? 0 : e.getShuffleQuestions());
+            pst.setInt(12, e.getShowAnswer() == null ? 1 : e.getShowAnswer());
+            pst.setString(13, e.getExamDesc());
             return pst.executeUpdate() > 0;
         } catch (Exception err) {
             err.printStackTrace();
@@ -99,7 +106,8 @@ public class ExamDao {
         try {
             conn = DBUtil.getConn();
             pst = conn.prepareStatement(
-                    "UPDATE exam SET exam_name=?,paper_id=?,start_time=?,end_time=?,allow_retry=?,status=? "
+                    "UPDATE exam SET exam_name=?,paper_id=?,start_time=?,end_time=?,allow_retry=?,status=?, "
+                    + "subject_id=?,anti_cheat=?,max_violations=?,shuffle_questions=?,show_answer=?,exam_desc=? "
                     + "WHERE id=? AND teacher_id=?");
             pst.setString(1, e.getExamName());
             pst.setInt(2, e.getPaperId());
@@ -107,8 +115,14 @@ public class ExamDao {
             pst.setTimestamp(4, new java.sql.Timestamp(e.getEndTime().getTime()));
             pst.setInt(5, e.getAllowRetry() == null ? 0 : e.getAllowRetry());
             pst.setInt(6, computeStatus(e));
-            pst.setInt(7, e.getId());
-            pst.setInt(8, e.getTeacherId());
+            pst.setObject(7, e.getSubjectId());
+            pst.setInt(8, e.getAntiCheat() == null ? 1 : e.getAntiCheat());
+            pst.setInt(9, e.getMaxViolations() == null ? 3 : e.getMaxViolations());
+            pst.setInt(10, e.getShuffleQuestions() == null ? 0 : e.getShuffleQuestions());
+            pst.setInt(11, e.getShowAnswer() == null ? 1 : e.getShowAnswer());
+            pst.setString(12, e.getExamDesc());
+            pst.setInt(13, e.getId());
+            pst.setInt(14, e.getTeacherId());
             return pst.executeUpdate() > 0;
         } catch (Exception err) {
             err.printStackTrace();
@@ -146,6 +160,14 @@ public class ExamDao {
         e.setTeacherId(rs.getInt("teacher_id"));
         e.setStatus(rs.getInt("status"));
         e.setCreateTime(rs.getTimestamp("create_time"));
+        try {
+            e.setSubjectId(rs.getObject("subject_id") == null ? null : rs.getInt("subject_id"));
+            e.setAntiCheat(rs.getObject("anti_cheat") == null ? 1 : rs.getInt("anti_cheat"));
+            e.setMaxViolations(rs.getObject("max_violations") == null ? 3 : rs.getInt("max_violations"));
+            e.setShuffleQuestions(rs.getObject("shuffle_questions") == null ? 0 : rs.getInt("shuffle_questions"));
+            e.setShowAnswer(rs.getObject("show_answer") == null ? 1 : rs.getInt("show_answer"));
+            e.setExamDesc(rs.getString("exam_desc"));
+        } catch (Exception ignored) {}
         try {
             e.setPaper(new com.exam.entity.Paper());
             e.getPaper().setPaperName(rs.getString("paper_name"));

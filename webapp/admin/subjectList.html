@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><title>科目管理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>科目管理</h3><button class="btn btn-primary btn-sm" id="addBtn">+ 新增科目</button></div>
+                <div class="card-body">
+                    <div class="hint-box">科目用于归类题库、试卷与考试，支撑按知识点维度的学情分析与智能组卷。</div>
+                    <table class="table"><thead><tr><th>编号</th><th>科目名称</th><th>编码</th><th>负责教师</th><th>试题数</th><th>考试数</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody id="tbody"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody></table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+let teachers = [];
+async function load() {
+    const [list, users] = await Promise.all([api('/api/common/subjects'), api('/api/admin/users')]);
+    teachers = users.filter(u => u.role === 2);
+    document.getElementById('tbody').innerHTML = list.length ? list.map(s =>
+        '<tr><td>' + s.id + '</td><td><b>' + esc(s.subject_name) + '</b></td><td>' + esc(s.code || '-') + '</td>'
+        + '<td>' + esc(s.teacher_name || '-') + '</td><td>' + s.question_count + '</td><td>' + s.exam_count + '</td>'
+        + '<td>' + (s.status === 1 ? '<span class="tag tag-green">启用</span>' : '<span class="tag tag-gray">停用</span>') + '</td>'
+        + '<td><button class="btn btn-secondary btn-sm" onclick="edit(' + s.id + ')">编辑</button> '
+        + '<button class="btn btn-danger btn-sm" onclick="del(' + s.id + ')">删除</button></td></tr>').join('')
+        : '<tr><td colspan="8" class="empty">暂无科目</td></tr>';
+    window._subjects = list;
+}
+function form(s) {
+    s = s || {};
+    showModal('<div class="modal-header"><h3>' + (s.id ? '编辑科目' : '新增科目') + '</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="f"><div class="modal-body">'
+        + '<div class="form-group"><label>科目名称</label><input class="input" name="subjectName" required value="' + esc(s.subject_name || '') + '"></div>'
+        + '<div class="form-row"><div class="form-group"><label>科目编码</label><input class="input" name="code" value="' + esc(s.code || '') + '"></div>'
+        + '<div class="form-group"><label>负责教师</label><select class="input" name="teacherId"><option value="0">未指定</option>'
+        + teachers.map(t => '<option value="' + t.id + '"' + (t.id === s.teacher_id ? ' selected' : '') + '>' + esc(t.realName || t.username) + '</option>').join('')
+        + '</select></div></div>'
+        + '<div class="form-group"><label>科目简介</label><textarea class="input" name="description" rows="2">' + esc(s.description || '') + '</textarea></div>'
+        + '<div class="form-group"><label>状态</label><select class="input" name="status">'
+        + '<option value="1"' + (s.status !== 0 ? ' selected' : '') + '>启用</option><option value="0"' + (s.status === 0 ? ' selected' : '') + '>停用</option></select></div>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button class="btn btn-primary">保存</button></div></form>');
+    document.getElementById('f').onsubmit = async function (e) {
+        e.preventDefault();
+        const d = new FormData(e.target);
+        d.append('action', s.id ? 'update' : 'add');
+        if (s.id) d.append('id', s.id);
+        try { await api('/api/common/subjects', Object.fromEntries(d)); hideModal(); toast('保存成功'); load(); }
+        catch (err) { toast(err.message, 'error'); }
+    };
+}
+window.edit = function (id) { form((window._subjects || []).find(x => x.id === id)); };
+window.del = async function (id) {
+    if (!await confirmBox('确认删除该科目？已关联的试题/考试会失去科目归属。')) return;
+    try { await api('/api/common/subjects', { action: 'delete', id: id }); toast('已删除'); load(); }
+    catch (e) { toast(e.message, 'error'); }
+};
+(async function () {
+    await initPage('科目管理', 'subject', 1);
+    document.getElementById('addBtn').onclick = () => form();
+    await load();
+})();
+</script>
+</body>
+</html>

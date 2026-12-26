@@ -12,6 +12,8 @@ public class StudentScore {
     private Integer submitStatus;
     private Date submitTime;
     private Date startAnswerTime;
+    private Integer violationCount;
+    private Integer autoSubmitted;
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
@@ -27,4 +29,8 @@ public class StudentScore {
     public void setSubmitTime(Date submitTime) { this.submitTime = submitTime; }
     public Date getStartAnswerTime() { return startAnswerTime; }
     public void setStartAnswerTime(Date startAnswerTime) { this.startAnswerTime = startAnswerTime; }
+    public Integer getViolationCount() { return violationCount; }
+    public void setViolationCount(Integer violationCount) { this.violationCount = violationCount; }
+    public Integer getAutoSubmitted() { return autoSubmitted; }
+    public void setAutoSubmitted(Integer autoSubmitted) { this.autoSubmitted = autoSubmitted; }
 }

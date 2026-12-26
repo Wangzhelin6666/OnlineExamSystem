@@ -1,7 +1,7 @@
-# 基于 Java 的在线考试系统（OnlineExamSystem）
+# 基于 Java 的在线考试系统（OnlineExamSystem v2）
 
-B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + HTML/CSS/JavaScript。
-实现管理员、教师、学生三类角色的用户与班级管理、题库组卷、考试发布、在线答题、客观题自动判分、主观题批阅、成绩统计导出、公告与操作日志。
+B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + 原生 HTML/CSS/JavaScript（零前端框架依赖）。
+实现管理员、教师、学生三类角色的用户与班级管理、科目管理、六题型题库、智能组卷、考试发布、考试监控与防作弊、在线答题、客观题自动判分、主观题批阅、学情分析、错题本、成绩争议、仪表盘可视化、公告与操作日志。
 
 ## 一、快速开始
 
@@ -12,68 +12,95 @@ B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + HTML/CSS/JavaScript
 | Web 容器 | Apache Tomcat 9.0.111（Windows 服务 `Tomcat9`） |
 | JDK | JDK 25（源码按 Java 8 语法编写，`javax.servlet` API 4.0.1） |
 | 服务 | `Tomcat9`、`MySQL57_G`，均为自动启动 |
+| 数据库可视化 | 浏览器版 <http://localhost:8080/dbmanager/>；桌面版 `G:\HeidiSQL\start_heidisql.bat` |
 
 演示账号（密码均为 `123456`）：
 
 | 账号 | 角色 | 说明 |
 | --- | --- | --- |
-| `admin` | 管理员 | 班级、用户、公告、日志管理 |
-| `teacher` | 教师 | 题库、试卷、考试、阅卷、成绩统计 |
-| `student` / `student2` | 学生 | 考试列表、在线答题、成绩查询 |
+| `admin` | 管理员 | 班级、用户、科目、公告、日志、考试监控、异议处理 |
+| `teacher` | 教师 | 题库、智能组卷、试卷、考试、考试监控、考试分析、阅卷、成绩统计、争议处理 |
+| `student` / `student2` | 学生 | 考试列表、在线答题、错题本、成绩查询、成绩争议 |
 
 ## 二、目录结构
 
 ```
 OnlineExamSystem/
-├── src/com/exam/
-│   ├── entity/     8 个实体类（User、ClassInfo、Question、Paper、PaperQuestion、Exam、StudentAnswer、StudentScore）
-│   ├── util/       DBUtil、PasswordUtil、JsonUtil、LogUtil、DBUti（兼容别名）
-│   ├── dao/        8 个数据访问类（UserDao、ClassInfoDao、QuestionDao、PaperDao、ExamDao、ScoreDao、NoticeDao、LogDao）
-│   ├── filter/     AuthFilter（登录状态 + 角色 + 账号实时状态校验）
-│   └── servlet/    BaseServlet + 17 个业务 Servlet
+├── src/com/exam/              54 个 Java 源文件，编译产出 62 个 class
+│   ├── entity/     10 个实体类（User、ClassInfo、Question、Paper、PaperQuestion、Exam、
+│   │               StudentAnswer、StudentScore、Subject、ExamDispute 等）
+│   ├── util/       DBUtil、ConnectionPool、PasswordUtil、JsonUtil、LogUtil、
+│   │               Trie、SmartPaperUtil、XlsxWriter
+│   ├── service/    ExamSubmitService（统一交卷判分服务）
+│   ├── dao/        9 个数据访问类（含 AnalyticsDao 聚合分析）
+│   ├── filter/     AuthFilter（会话 + 角色 + 账号实时状态校验）、GzipFilter（JSON 压缩）
+│   └── servlet/    BaseServlet + 25 个业务 Servlet
 ├── webapp/
 │   ├── login.html、css/style.css、js/common.js、js/examTimer.js
-│   ├── admin/      5 个页面（首页、班级、用户、公告、日志）
-│   ├── teacher/    6 个页面（首页、题库、试卷、考试、阅卷、成绩统计）
-│   ├── student/    4 个页面（首页、考试列表、答题页、成绩页）
+│   ├── js/charts.js、js/dashboard.js、js/monitor.js、js/dispute.js
+│   ├── admin/      8 个页面（首页仪表盘、班级、用户、科目、公告、日志、监控、异议）
+│   ├── teacher/    11 个页面（首页仪表盘、题库、智能组卷、试卷、考试、监控、分析、阅卷、成绩、异议）
+│   ├── student/    7 个页面（首页仪表盘、考试列表、答题页、成绩页、错题本、争议）
 │   └── WEB-INF/    web.xml、classes/db.properties、lib/mysql-connector-java-8.0.30.jar
-├── database/exam_system.sql   建库建表 + 演示数据脚本
+├── database/exam_system.sql   建库建表 + v2 增量 + 演示数据脚本（13 张表）
+├── database/upgrade_v2.sql    面向已有 v1 数据库的幂等升级脚本
 ├── lib/           javax.servlet-api-4.0.1.jar（仅编译期依赖）
 ├── dist/          OnlineExamSystem.war（可直接部署）
+├── tests/smoke_test.sh        46 项接口冒烟测试
 └── docs/          课程设计交付文档与设计图
 ```
 
-分层约定：`servlet`（控制层）→ `dao`（数据访问层）→ `entity`（实体/数据传输），`util` 与 `filter` 为横切支撑；
-前端页面通过 `js/common.js` 的 `api()` 统一以 JSON 与控制层交互，无 JSP、无第三方前端框架。
+分层约定：`servlet`（控制层）→ `service`/`dao`（业务与数据访问层）→ `entity`（实体/数据传输），`util` 与 `filter` 为横切支撑；
+前端通过 `js/common.js` 的 `api()` 统一以 JSON 与控制层交互，图表由零依赖 `js/charts.js`（SVG）绘制。
 
 ## 三、编译与部署
 
-1. 导入数据库：`mysql -u root -p < database/exam_system.sql`
-2. 修改 `webapp/WEB-INF/classes/db.properties` 中的 `db.url` / `db.username` / `db.password`
-3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`
-4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`（Windows 下路径分隔符用 `;`）
-5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9
+1. 导入数据库：`mysql -u root -p < database/exam_system.sql`；已有 v1 库执行 `mysql -u examuser -p exam_system < database/upgrade_v2.sql` 幂等升级。
+2. 修改 `webapp/WEB-INF/classes/db.properties` 中的 `db.url` / `db.username` / `db.password`。
+3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
+4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
+5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`。
 
 详细步骤见 [docs/03_部署文档.md](docs/03_部署文档.md)。
 
-## 四、交付文档清单
+## 四、v2 功能亮点（参考需求与界面增强）
+
+| 模块 | 角色 | 功能说明 |
+| --- | --- | --- |
+| 可视化仪表盘 | 全部 | KPI 卡片、SVG 环形/柱状/折线/雷达图、近 7 天趋势、待办、最近考试、公告、连接池状态 |
+| 六题型与题库增强 | 教师 | 单选/多选/判断/简答/填空/编程；知识点与解析、科目/难度/章节筛选、Trie 前缀联想检索、批量导入 |
+| 智能组卷 | 教师 | 按题型配额、难度比例与知识点覆盖权重自动抽题，输出适配度评分并落库 |
+| 考试监控 | 教师/管理员 | 实时在线人数、交卷进度、违规明细、15 秒自动刷新、教师强制交卷 |
+| 防作弊 | 学生 | 切屏/失焦/复制/粘贴/右键/开发者工具埋点，达阈值自动交卷并标记 `auto_submitted` |
+| 考试深度分析 | 教师 | 成绩分布、逐题正确率、知识点掌握度、排名；三 Sheet `.xlsx` 导出（纯 JDK 实现） |
+| 错题本 | 学生 | 按科目与题型筛选错题，查看正确率与解析 |
+| 成绩争议 | 全部 | 学生提交申诉，教师/管理员受理并通过/驳回，支持事务内调整单题得分与总分重算 |
+| 科目管理 | 管理员 | 科目编码、名称、状态维护，供题库/试卷/考试关联 |
+| 统一交卷服务 | 系统 | 正常交卷、超时自动交卷、违规自动交卷、教师强制交卷共用 `ExamSubmitService` 事务判分 |
+
+## 五、交付文档清单
 
 | 文档 | 内容 |
 | --- | --- |
-| `docs/01_数据库设计说明.md` | E-R 模型、逻辑结构、10 张表字段与约束、编码约定 |
-| `docs/02_系统架构与模块设计.md` | 四层架构、类图、模块划分、接口清单、关键算法流程 |
-| `docs/03_部署文档.md` | 环境、编译、数据库导入、Tomcat 部署、常见故障 |
-| `docs/04_测试用例与测试记录.md` | 正常/异常/边界用例、执行记录、结果分析与自评 |
+| `docs/01_数据库设计说明.md` | E-R 模型、逻辑结构、13 张表字段与约束、索引与编码约定 |
+| `docs/02_系统架构与模块设计.md` | 分层架构、类图、模块划分、接口清单、关键算法与性能优化 |
+| `docs/03_部署文档.md` | 环境、编译、数据库导入与 v2 升级、Tomcat 部署、常见故障 |
+| `docs/04_测试用例与测试记录.md` | 正常/异常/边界用例、46 项自动化断言、执行记录与自评 |
 | `docs/05_需求追踪矩阵.md` | 需求文档条款、评分表考核项 → 实现与文档落点 |
 | `docs/06_项目分工与进度.md` | 选题论证、角色分工、协作规则、进度安排 |
 | `docs/figures/` | 架构图、E-R 图、类图、业务流程图、数据流图、用例图、界面原型图 |
 | `docs/report/` | 按课程设计报告模板生成的报告正文与图件 |
 
-## 五、关键技术特性
+## 六、关键技术与性能特性
 
-- **安全**：加盐 SHA-256 密码摘要（`S1$盐$摘要`）；`AuthFilter` 拦截全部角色页面与 API，实时核对数据库账号状态；DAO 全量使用 `PreparedStatement`；前端统一 `esc()` HTML 转义。
-- **考试公平**：题目接口严禁返回参考答案；截止时间由服务端 `start_answer_time + time_limit` 与 `exam.end_time` 取较早者计算，前端仅展示；`submit_status` + 唯一键防重复交卷。
-- **可靠性**：交卷使用 JDBC 事务，同时写入答题明细与总成绩；答题过程定时自动保存答案。
-- **数据隔离**：教师端题库、试卷、考试、阅卷、成绩按 `teacher_id` 过滤。
+- **安全**：加盐 SHA-256 密码摘要（`S1$盐$摘要`）；`AuthFilter` 拦截全部角色页面与 API，实时核对数据库账号状态；DAO 全量 `PreparedStatement`；前端统一 `esc()` HTML 转义；教师 `teacher_id` 数据隔离。
+- **考试公平**：题目接口严禁返回参考答案；截止时间由服务端 `start_answer_time + time_limit` 与 `exam.end_time` 取较早者计算；主观题未批阅前不泄露参考答案；`show_answer` 控制考后答案展示；题序按 `examId + studentId` 确定性打乱。
+- **可靠性**：交卷使用 JDBC 事务，同时写入答题明细与总成绩；答题过程定时自动保存答案；草稿不进入教师阅卷队列。
+- **性能优化**：
+  - 轻量 `ConnectionPool`（最大 20、最小空闲 3、动态代理无侵入归还、借出复位归还标记避免泄漏）；
+  - JDBC 服务端预编译与缓存（`useServerPrepStmts=true&cachePrepStmts=true&rewriteBatchedStatements=true`）；
+  - `GzipFilter` 对 >1KB 的 API 响应启用 GZIP 压缩；
+  - 13 张表复合索引覆盖高频查询；聚合 SQL 避免 N+1；批量导入事务化。
 
 > 本系统仅供教学课程设计使用，不用于商用。

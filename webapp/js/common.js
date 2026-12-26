@@ -94,24 +94,39 @@
 
     const NAVS = {
         1: [
-            { key: 'home', icon: '⌂', label: '首页', href: '/admin/home.html' },
+            { key: 'home', icon: '⌂', label: '首页 / 仪表盘', href: '/admin/home.html' },
+            { section: '考试与监控' },
+            { key: 'monitor', icon: '◉', label: '考试监控', href: '/admin/monitor.html' },
+            { section: '系统管理' },
             { key: 'class', icon: '▤', label: '班级管理', href: '/admin/classList.html' },
             { key: 'user', icon: '◈', label: '用户管理', href: '/admin/userList.html' },
+            { key: 'subject', icon: '❖', label: '科目管理', href: '/admin/subjectList.html' },
+            { key: 'dispute', icon: '⚖', label: '异议处理', href: '/admin/dispute.html' },
             { key: 'notice', icon: '⚑', label: '公告管理', href: '/admin/noticeList.html' },
             { key: 'log', icon: '◷', label: '操作日志', href: '/admin/logList.html' }
         ],
         2: [
-            { key: 'home', icon: '⌂', label: '首页', href: '/teacher/home.html' },
+            { key: 'home', icon: '⌂', label: '首页 / 仪表盘', href: '/teacher/home.html' },
+            { section: '题库与组卷' },
             { key: 'question', icon: '✎', label: '试题管理', href: '/teacher/questionList.html' },
+            { key: 'autoPaper', icon: '✦', label: '智能组卷', href: '/teacher/autoPaper.html' },
             { key: 'paper', icon: '▣', label: '试卷管理', href: '/teacher/paperList.html' },
+            { section: '考试管理' },
             { key: 'exam', icon: '◷', label: '考试管理', href: '/teacher/examList.html' },
-            { key: 'mark', icon: '✓', label: '主观题阅卷', href: '/teacher/mark.html' },
-            { key: 'score', icon: '▦', label: '成绩统计', href: '/teacher/scoreStat.html' }
+            { key: 'monitor', icon: '◉', label: '考试监控', href: '/teacher/monitor.html' },
+            { section: '阅卷与成绩' },
+            { key: 'mark', icon: '✓', label: '阅卷管理', href: '/teacher/mark.html' },
+            { key: 'score', icon: '▦', label: '成绩管理', href: '/teacher/scoreStat.html' },
+            { key: 'analysis', icon: '◔', label: '考试分析', href: '/teacher/analysis.html' },
+            { key: 'dispute', icon: '⚖', label: '异议处理', href: '/teacher/dispute.html' }
         ],
         3: [
             { key: 'home', icon: '⌂', label: '首页', href: '/student/home.html' },
+            { section: '考试与学习' },
             { key: 'examList', icon: '▤', label: '考试列表', href: '/student/examList.html' },
-            { key: 'result', icon: '▦', label: '成绩查询', href: '/student/result.html' }
+            { key: 'mistakes', icon: '⚑', label: '错题本', href: '/student/mistakes.html' },
+            { key: 'result', icon: '▦', label: '成绩查询', href: '/student/result.html' },
+            { key: 'dispute', icon: '⚖', label: '成绩争议', href: '/student/dispute.html' }
         ]
     };
     const ROLE_NAMES = { 1: '系统管理员', 2: '教师', 3: '学生' };
@@ -202,8 +217,12 @@
             let html = '<div class="sidebar-brand"><div class="mark">考</div><span>在线考试系统</span></div>';
             html += '<div class="sidebar-section">功能菜单</div><nav class="sidebar-nav">';
             navs.forEach(function (n) {
+                if (n.section) {
+                    html += '<div class="sidebar-section">' + esc(n.section) + '</div>';
+                    return;
+                }
                 html += '<a class="nav-item' + (n.key === activeKey ? ' active' : '') + '" href="' + CTX + n.href + '">'
-                    + '<span class="icon">' + n.icon + '</span><span>' + n.label + '</span></a>';
+                    + '<span class="icon">' + n.icon + '</span><span>' + esc(n.label) + '</span></a>';
             });
             html += '</nav><div class="sidebar-footer">Java Servlet + MySQL<br>B/S 架构教学版</div>';
             sidebar.innerHTML = html;
@@ -236,4 +255,8 @@
     global.confirmBox = confirmBox;
     global.openPasswordModal = openPasswordModal;
     global.ROLE_NAMES = ROLE_NAMES;
+    global.TYPE_NAMES = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
+    global.typeName = function (t) { return TYPE_NAMES[t] || '未知题型'; };
+    global.diffName = function (d) { return { 1: '简单', 2: '中等', 3: '困难' }[d] || '未标注'; };
+    global.DISPUTE_NAMES = { 0: '待受理', 1: '处理中', 2: '已通过', 3: '已驳回' };
 })(window);

@@ -77,6 +77,11 @@ public class ExamPageServlet extends BaseServlet {
         examInfo.put("allowRetry", exam.getAllowRetry());
         examInfo.put("remainingSeconds", remainingSeconds);
         examInfo.put("serverTime", new Date());
+        examInfo.put("antiCheat", exam.getAntiCheat() == null ? 1 : exam.getAntiCheat());
+        examInfo.put("maxViolations", exam.getMaxViolations() == null ? 3 : exam.getMaxViolations());
+        examInfo.put("shuffleQuestions", exam.getShuffleQuestions() == null ? 0 : exam.getShuffleQuestions());
+        examInfo.put("showAnswer", exam.getShowAnswer() == null ? 1 : exam.getShowAnswer());
+        examInfo.put("examDesc", exam.getExamDesc());
 
         // 题目列表严禁返回参考答案
         List<Map<String, Object>> questions = new ArrayList<>();
@@ -96,6 +101,10 @@ public class ExamPageServlet extends BaseServlet {
             q.put("difficulty", pq.getQuestion().getDifficulty());
             q.put("chapter", pq.getQuestion().getChapter());
             questions.add(q);
+        }
+        if (exam.getShuffleQuestions() != null && exam.getShuffleQuestions() == 1) {
+            java.util.Collections.shuffle(questions,
+                    new java.util.Random(examId * 31L + student.getId() * 131L));
         }
 
         Map<String, Object> saved = new LinkedHashMap<>();

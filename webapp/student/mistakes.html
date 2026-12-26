@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><title>错题本 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="banner-gradient"><div><h2>我的错题本</h2><p>自动归集历次考试答错的题目，附正确答案与解析，按科目与题型查漏补缺</p></div><span class="tag tag-green" id="cnt">0 道错题</span></div>
+            <div class="card"><div class="card-body">
+                <div class="filter-bar">
+                    <select class="input" id="subjectSel"><option value="0">全部科目</option></select>
+                    <select class="input" id="typeSel"><option value="0">全部题型</option><option value="1">单选题</option><option value="2">多选题</option><option value="3">判断题</option><option value="5">填空题</option><option value="4">简答题</option><option value="6">编程题</option></select>
+                    <button class="btn btn-primary btn-sm" id="searchBtn">筛选</button>
+                </div>
+                <div id="list"></div>
+            </div></div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script>
+(async function () {
+    await initPage('错题本', 'mistakes', 3);
+    const subjects = await api('/api/common/subjects');
+    document.getElementById('subjectSel').innerHTML = '<option value="0">全部科目</option>'
+        + subjects.map(s => '<option value="' + s.id + '">' + esc(s.subject_name) + '</option>').join('');
+
+    async function load() {
+        const d = await api('/api/student/mistakes', {
+            subjectId: document.getElementById('subjectSel').value,
+            questionType: document.getElementById('typeSel').value
+        }, 'GET');
+        const list = d.list || [];
+        document.getElementById('cnt').textContent = list.length + ' 道错题';
+        document.getElementById('list').innerHTML = list.length ? list.map((m, i) =>
+            '<div class="dispute-card"><div class="d-head"><div><b>' + (i + 1) + '. [' + typeName(m.question_type) + '] '
+            + esc(m.subject_name || '未分类') + ' · ' + esc(m.knowledge) + '</b> '
+            + '<span class="tag tag-red">错 ' + m.wrong_times + ' 次</span></div>'
+            + '<small style="color:var(--muted)">' + esc(m.exam_name || '') + '</small></div>'
+            + '<div style="font-size:14px;margin-bottom:8px">' + esc(m.title) + '</div>'
+            + (['A','B','C','D'].some(k => m['option_' + k.toLowerCase()]) ? '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">'
+                + ['A','B','C','D'].filter(k => m['option_' + k.toLowerCase()]).map(k => k + '. ' + esc(m['option_' + k.toLowerCase()])).join('　') + '</div>' : '')
+            + '<div style="font-size:13px">我的答案：<span style="color:var(--danger)">' + esc(m.student_answer || '未作答') + '</span>'
+            + '　参考答案：<span style="color:var(--success)">' + esc(m.answer || '-') + '</span></div>'
+            + (m.analysis ? '<div class="d-reply">解析：' + esc(m.analysis) + '</div>' : '')
+            + '</div>').join('') : '<div class="empty">太棒了，当前筛选条件下没有错题！</div>';
+    }
+    document.getElementById('searchBtn').onclick = load;
+    await load();
+})();
+</script>
+</body>
+</html>

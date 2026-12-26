@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 考试管理：教师发布/修改/删除考试，学生查看考试列表 */
-@WebServlet({"/api/teacher/exams", "/api/student/exams", "/examList"})
+@WebServlet({"/api/teacher/exams", "/api/admin/exams", "/api/student/exams", "/examList"})
 public class ExamServlet extends BaseServlet {
     private final ExamDao examDao = new ExamDao();
     private final ScoreDao scoreDao = new ScoreDao();
@@ -42,6 +42,7 @@ public class ExamServlet extends BaseServlet {
         }
         User user = currentUser(req);
         boolean isTeacher = "/api/teacher/exams".equals(path);
+        boolean isAdmin = "/api/admin/exams".equals(path);
         List<Exam> exams = isTeacher ? examDao.findByTeacher(user.getId()) : examDao.findAll();
         List<Map<String, Object>> list = new ArrayList<>();
         for (Exam e : exams) {
@@ -52,12 +53,18 @@ public class ExamServlet extends BaseServlet {
             m.put("startTime", e.getStartTime());
             m.put("endTime", e.getEndTime());
             m.put("allowRetry", e.getAllowRetry());
+            m.put("antiCheat", e.getAntiCheat());
+            m.put("maxViolations", e.getMaxViolations());
+            m.put("shuffleQuestions", e.getShuffleQuestions());
+            m.put("showAnswer", e.getShowAnswer());
+            m.put("examDesc", e.getExamDesc());
+            m.put("subjectId", e.getSubjectId());
             m.put("teacherId", e.getTeacherId());
             m.put("status", ExamDao.computeStatus(e));
             m.put("paperName", e.getPaper() == null ? "" : e.getPaper().getPaperName());
             m.put("timeLimit", e.getPaper() == null ? 30 : e.getPaper().getTimeLimit());
             m.put("totalScore", e.getPaper() == null ? 0 : e.getPaper().getTotalScore());
-            if (isTeacher) {
+            if (isTeacher || isAdmin) {
                 Map<String, Object> stats = scoreDao.examStats(e.getId());
                 m.put("submitted", stats.get("submitted"));
                 m.put("attendees", stats.get("count"));
@@ -103,6 +110,12 @@ public class ExamServlet extends BaseServlet {
         e.setExamName(param(req, "examName"));
         e.setPaperId(intParam(req, "paperId", 0));
         e.setAllowRetry(intParam(req, "allowRetry", 0));
+        e.setAntiCheat(intParam(req, "antiCheat", 1));
+        e.setMaxViolations(Math.max(1, Math.min(20, intParam(req, "maxViolations", 3))));
+        e.setShuffleQuestions(intParam(req, "shuffleQuestions", 0));
+        e.setShowAnswer(intParam(req, "showAnswer", 1));
+        e.setExamDesc(param(req, "examDesc"));
+        e.setSubjectId(integerParam(req, "subjectId"));
         e.setTeacherId(teacher.getId());
         try {
             e.setStartTime(parseTime(param(req, "startTime")));

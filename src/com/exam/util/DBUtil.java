@@ -7,6 +7,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -22,7 +23,10 @@ public final class DBUtil {
     static {
         Properties props = new Properties();
         String url = "jdbc:mysql://localhost:3306/exam_system?useSSL=false&serverTimezone=Asia/Shanghai"
-                + "&characterEncoding=utf8&allowPublicKeyRetrieval=true";
+                + "&characterEncoding=utf8&allowPublicKeyRetrieval=true"
+                + "&useServerPrepStmts=true&cachePrepStmts=true&prepStmtCacheSize=250"
+                + "&prepStmtCacheSqlLimit=2048&rewriteBatchedStatements=true"
+                + "&connectTimeout=5000&socketTimeout=30000";
         String user = "root";
         String pwd = "123456";
         try (InputStream in = DBUtil.class.getClassLoader().getResourceAsStream("db.properties")) {
@@ -47,10 +51,18 @@ public final class DBUtil {
 
     private DBUtil() {}
 
+    public static String getUrl() { return URL; }
+    public static String getUser() { return USER; }
+    public static String getPassword() { return PASSWORD; }
+
+    /** 从连接池获取连接（代理对象，close() 时归还池而非关闭物理连接） */
     public static Connection getConn() throws SQLException {
-        Connection conn = DriverManager.getConnection(URL, USER, PASSWORD);
-        conn.setAutoCommit(true);
-        return conn;
+        return ConnectionPool.getInstance().borrow();
+    }
+
+    /** 连接池运行指标，供监控页面展示 */
+    public static Map<String, Object> poolStats() {
+        return ConnectionPool.getInstance().stats();
     }
 
     public static void close(Connection conn, PreparedStatement pst, ResultSet rs) {

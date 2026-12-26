@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><title>异议处理 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-role="2">
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card">
+                <div class="card-header"><h3>成绩争议受理</h3>
+                    <div class="filter-bar" id="filterBar" style="display:none;margin:0">
+                        <select class="input" id="statusSel"><option value="">全部状态</option><option value="0">待受理</option><option value="1">处理中</option><option value="2">已通过</option><option value="3">已驳回</option></select>
+                    </div>
+                </div>
+                <div class="card-body" id="list"></div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script src="../js/dispute.js"></script>
+</body>
+</html>

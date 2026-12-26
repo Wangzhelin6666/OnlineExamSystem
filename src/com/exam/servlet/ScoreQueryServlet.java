@@ -82,7 +82,8 @@ public class ScoreQueryServlet extends BaseServlet {
             m.put("exam", examInfo(exam));
             m.put("score", score.getTotalScore());
             m.put("submitTime", score.getSubmitTime());
-            m.put("answers", answerList(examId, student.getId(), false));
+            boolean showAnswer = exam.getShowAnswer() == null || exam.getShowAnswer() == 1;
+            m.put("answers", answerList(examId, student.getId(), false, showAnswer));
             ok(resp, m);
             return;
         }
@@ -101,6 +102,10 @@ public class ScoreQueryServlet extends BaseServlet {
     }
 
     private List<Map<String, Object>> answerList(int examId, int studentId, boolean teacherView) {
+        return answerList(examId, studentId, teacherView, true);
+    }
+
+    private List<Map<String, Object>> answerList(int examId, int studentId, boolean teacherView, boolean showAnswer) {
         List<Map<String, Object>> list = new java.util.ArrayList<>();
         for (StudentAnswer a : scoreDao.findAnswers(examId, studentId)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -120,9 +125,11 @@ public class ScoreQueryServlet extends BaseServlet {
                 m.put("optionC", a.getQuestion().getOptionC());
                 m.put("optionD", a.getQuestion().getOptionD());
                 // 学生端：主观题未批阅前不显示参考答案；客观题交卷后显示
-                boolean showReference = teacherView
-                        || (a.getQuestion().getQuestionType() != null && a.getQuestion().getQuestionType() != 4)
-                        || a.getScoreGot() != null;
+                boolean showReference = teacherView || showAnswer
+                        && ((a.getQuestion().getQuestionType() != null
+                                && a.getQuestion().getQuestionType() != 4
+                                && a.getQuestion().getQuestionType() != 6)
+                        || a.getScoreGot() != null);
                 m.put("referenceAnswer", showReference ? a.getQuestion().getAnswer() : null);
             }
             list.add(m);

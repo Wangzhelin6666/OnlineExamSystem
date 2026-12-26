@@ -254,6 +254,12 @@ public class PaperDao {
         p.setRemark(rs.getString("remark"));
         p.setTeacherId(rs.getInt("teacher_id"));
         p.setCreateTime(rs.getTimestamp("create_time"));
+        try {
+            p.setPaperCode(rs.getString("paper_code"));
+            p.setSubjectId(rs.getObject("subject_id") == null ? null : rs.getInt("subject_id"));
+            p.setDifficulty(rs.getString("difficulty"));
+            p.setQuestionCount(rs.getObject("question_count") == null ? 0 : rs.getInt("question_count"));
+        } catch (Exception ignored) {}
         return p;
     }
 }

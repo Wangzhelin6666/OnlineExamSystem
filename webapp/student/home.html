@@ -5,61 +5,16 @@
     <title>学生首页 - 在线考试系统</title>
     <link rel="stylesheet" href="../css/style.css">
 </head>
-<body>
+<body data-role="3">
 <div class="app-shell">
     <aside class="sidebar" id="sidebar"></aside>
     <div class="main">
         <header class="topbar" id="topbar"></header>
-        <main class="content">
-            <div class="card">
-                <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px">
-                    <div>
-                        <h2 id="welcome">欢迎使用在线考试系统</h2>
-                        <p style="color:#64748b;margin:6px 0 0">请在考试开放时间内参加答题，系统会自动保存作答并计时交卷。</p>
-                    </div>
-                    <div class="btn-group">
-                        <a class="btn btn-primary" href="examList.html">查看考试列表</a>
-                        <a class="btn btn-secondary" href="result.html">查询我的成绩</a>
-                    </div>
-                </div>
-            </div>
-            <div class="grid grid-2">
-                <div class="card">
-                    <div class="card-header"><h3>系统公告</h3></div>
-                    <div class="card-body"><ul class="notice-list" id="noticeList"><li class="empty">加载中...</li></ul></div>
-                </div>
-                <div class="card">
-                    <div class="card-header"><h3>考试须知</h3></div>
-                    <div class="card-body">
-                        <ol style="padding-left:20px;margin:0;line-height:2.1;color:#475569">
-                            <li>在「考试列表」中进入进行中的考试，未到开始时间无法进入。</li>
-                            <li>答题过程中系统定时自动保存答案，也可随时手动点击「立即保存」。</li>
-                            <li>倒计时结束将自动交卷；服务端同步校验时间，本地修改时间无效。</li>
-                            <li>单选、多选、判断题提交后自动判分；简答题由教师批阅后计入总分。</li>
-                            <li>在「成绩查询」中可查看总分、每题得分及参考答案。</li>
-                        </ol>
-                    </div>
-                </div>
-            </div>
-        </main>
+        <main class="content" id="dashboardRoot"></main>
     </div>
 </div>
 <script src="../js/common.js"></script>
-<script>
-(async function () {
-    const profile = await initPage('学生首页', 'home', 3);
-    if (!profile) return;
-    document.getElementById('welcome').textContent = '你好，' + (profile.realName || profile.username) + '，欢迎参加在线考试';
-    try {
-        const notices = await api('/api/common/notices');
-        const box = document.getElementById('noticeList');
-        box.innerHTML = notices.length ? notices.slice(0, 8).map(n =>
-            '<li><div class="notice-title">' + esc(n.title) + '</div>'
-            + '<div class="notice-meta">' + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + '</div>'
-            + '<div class="notice-content">' + esc(n.content) + '</div></li>'
-        ).join('') : '<li class="empty">暂无公告</li>';
-    } catch (e) { toast(e.message, 'error'); }
-})();
-</script>
+<script src="../js/charts.js"></script>
+<script src="../js/dashboard.js"></script>
 </body>
 </html>

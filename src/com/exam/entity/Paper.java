@@ -12,6 +12,10 @@ public class Paper {
     private String remark;
     private Integer teacherId;
     private Date createTime;
+    private String paperCode;
+    private Integer subjectId;
+    private String difficulty;
+    private Integer questionCount;
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
@@ -27,4 +31,12 @@ public class Paper {
     public void setTeacherId(Integer teacherId) { this.teacherId = teacherId; }
     public Date getCreateTime() { return createTime; }
     public void setCreateTime(Date createTime) { this.createTime = createTime; }
+    public String getPaperCode() { return paperCode; }
+    public void setPaperCode(String paperCode) { this.paperCode = paperCode; }
+    public Integer getSubjectId() { return subjectId; }
+    public void setSubjectId(Integer subjectId) { this.subjectId = subjectId; }
+    public String getDifficulty() { return difficulty; }
+    public void setDifficulty(String difficulty) { this.difficulty = difficulty; }
+    public Integer getQuestionCount() { return questionCount; }
+    public void setQuestionCount(Integer questionCount) { this.questionCount = questionCount; }
 }

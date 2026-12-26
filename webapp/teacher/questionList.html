@@ -13,26 +13,32 @@
         <main class="content">
             <div class="card">
                 <div class="card-header">
-                    <h3>题库管理</h3>
-                    <button class="btn btn-primary" onclick="openForm()">+ 录入试题</button>
+                    <h3>题库管理 <span class="tag tag-blue" id="qCount">0 题</span></h3>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="openImport()">批量导入</button>
+                        <button class="btn btn-primary" onclick="openForm()">+ 录入试题</button>
+                    </div>
                 </div>
                 <div class="card-body">
-                    <div class="filter-bar" style="margin-bottom:16px">
+                    <div class="filter-bar">
                         <select class="select" id="fType" onchange="load()">
                             <option value="">全部题型</option>
                             <option value="1">单选题</option><option value="2">多选题</option>
                             <option value="3">判断题</option><option value="4">简答题</option>
+                            <option value="5">填空题</option><option value="6">编程题</option>
                         </select>
                         <select class="select" id="fDiff" onchange="load()">
                             <option value="">全部难度</option>
                             <option value="1">简单</option><option value="2">中等</option><option value="3">困难</option>
                         </select>
+                        <select class="select" id="fSubject" onchange="load()"><option value="">全部科目</option></select>
+                        <input class="input" id="fPrefix" placeholder="Trie 前缀检索（题干/知识点）" onkeydown="if(event.key==='Enter')load()">
                         <input class="input" id="fChapter" placeholder="按章节筛选" onkeydown="if(event.key==='Enter')load()">
                         <button class="btn btn-secondary" onclick="load()">查询</button>
                     </div>
                     <div class="table-wrap">
                         <table class="table">
-                            <thead><tr><th>编号</th><th>题型</th><th>题干</th><th>参考答案</th><th>分值</th><th>难度</th><th>章节</th><th class="text-right">操作</th></tr></thead>
+                            <thead><tr><th>编号</th><th>题型</th><th>题干</th><th>知识点</th><th>参考答案</th><th>分值</th><th>难度</th><th class="text-right">操作</th></tr></thead>
                             <tbody id="tbody"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
                         </table>
                     </div>
@@ -43,20 +49,22 @@
 </div>
 <script src="../js/common.js"></script>
 <script>
-const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
-const DIFF_TEXT = { 1: '简单', 2: '中等', 3: '困难' };
-let list = [];
+let list = [], subjects = [];
 async function load() {
     list = await api('/api/teacher/questions', {
         type: document.getElementById('fType').value,
         difficulty: document.getElementById('fDiff').value,
+        subjectId: document.getElementById('fSubject').value,
+        prefix: document.getElementById('fPrefix').value.trim(),
         chapter: document.getElementById('fChapter').value.trim()
     });
+    document.getElementById('qCount').textContent = list.length + ' 题';
     document.getElementById('tbody').innerHTML = list.length ? list.map(q =>
-        '<tr><td>' + q.id + '</td><td><span class="badge badge-primary">' + TYPE_TEXT[q.questionType] + '</span></td>'
+        '<tr><td>' + q.id + '</td><td><span class="tag tag-blue">' + typeName(q.questionType) + '</span></td>'
         + '<td><span class="cell-ellipsis" title="' + esc(q.title) + '">' + esc(q.title) + '</span></td>'
+        + '<td>' + esc(q.knowledge || q.chapter || '-') + '</td>'
         + '<td><span class="cell-ellipsis">' + esc(q.answer || '-') + '</span></td><td>' + q.score + '</td>'
-        + '<td>' + DIFF_TEXT[q.difficulty] + '</td><td>' + esc(q.chapter || '-') + '</td>'
+        + '<td>' + diffName(q.difficulty) + '</td>'
         + '<td class="text-right"><div class="btn-group">'
         + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + q.id + ')">编辑</button>'
         + '<button class="btn btn-danger btn-sm" onclick="del(' + q.id + ')">删除</button></div></td></tr>'
@@ -64,38 +72,46 @@ async function load() {
 }
 function onTypeChange() {
     const t = Number(document.getElementById('qType').value);
+    const choice = (t === 1 || t === 2 || t === 3);
     document.getElementById('optionArea').style.display = (t === 1 || t === 2) ? '' : 'none';
-    document.getElementById('answerText').style.display = t === 4 ? '' : 'none';
-    document.getElementById('answerChoice').style.display = t !== 4 ? '' : 'none';
+    document.getElementById('answerText').style.display = (t === 4 || t === 5 || t === 6) ? '' : 'none';
+    document.getElementById('answerChoice').style.display = choice ? '' : 'none';
     const hint = document.getElementById('answerHint');
-    if (t === 2) hint.textContent = '多选题填写字母组合，如 ACD（顺序不限）';
-    else if (t === 3) hint.textContent = '判断题填写 A（正确）或 B（错误）';
-    else if (t === 1) hint.textContent = '单选题填写 A / B / C / D';
-    else hint.textContent = '简答题填写参考答案要点，供批阅时参考';
+    hint.textContent = t === 2 ? '多选填 A-D 组合，如 ACD'
+        : t === 3 ? '判断填 A（正确）或 B（错误）'
+        : t === 1 ? '单选填 A / B / C / D'
+        : t === 5 ? '填空可填多个可接受答案，用 / 分隔'
+        : t === 6 ? '编程题填写参考答案要点，由教师批阅'
+        : '简答题填写参考答案要点，供批阅时参考';
 }
 function openForm(id) {
     const q = id ? list.find(x => x.id === id) : {
         title: '', questionType: 1, optionA: '', optionB: '', optionC: '', optionD: '',
-        answer: '', score: 5, difficulty: 1, chapter: ''
+        answer: '', score: 5, difficulty: 1, chapter: '', subjectId: '', knowledge: '', analysis: ''
     };
     showModal('<div class="modal-header"><h3>' + (id ? '编辑试题' : '录入试题') + '</h3>'
         + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
         + '<form id="qForm"><div class="modal-body">'
         + '<div class="form-row"><div class="form-group"><label>题型 *</label><select class="select" id="qType" name="questionType" onchange="onTypeChange()">'
-        + [1,2,3,4].map(v => '<option value="' + v + '"' + (q.questionType == v ? ' selected' : '') + '>' + TYPE_TEXT[v] + '</option>').join('')
+        + [1,2,3,4,5,6].map(v => '<option value="' + v + '"' + (q.questionType == v ? ' selected' : '') + '>' + typeName(v) + '</option>').join('')
         + '</select></div><div class="form-group"><label>难度</label><select class="select" name="difficulty">'
-        + [1,2,3].map(v => '<option value="' + v + '"' + (q.difficulty == v ? ' selected' : '') + '>' + DIFF_TEXT[v] + '</option>').join('')
+        + [1,2,3].map(v => '<option value="' + v + '"' + (q.difficulty == v ? ' selected' : '') + '>' + diffName(v) + '</option>').join('')
+        + '</select></div><div class="form-group"><label>所属科目</label><select class="select" name="subjectId">'
+        + '<option value="">未分类</option>' + subjects.map(s =>
+            '<option value="' + s.id + '"' + (q.subjectId == s.id ? ' selected' : '') + '>' + esc(s.subject_name) + '</option>').join('')
         + '</select></div></div>'
         + '<div class="form-group"><label>题干 *</label><textarea class="textarea" name="title" required>' + esc(q.title) + '</textarea></div>'
         + '<div id="optionArea"><div class="form-row"><div class="form-group"><label>选项 A</label><input class="input" name="optionA" value="' + esc(q.optionA) + '"></div>'
         + '<div class="form-group"><label>选项 B</label><input class="input" name="optionB" value="' + esc(q.optionB) + '"></div></div>'
         + '<div class="form-row"><div class="form-group"><label>选项 C</label><input class="input" name="optionC" value="' + esc(q.optionC) + '"></div>'
         + '<div class="form-group"><label>选项 D</label><input class="input" name="optionD" value="' + esc(q.optionD) + '"></div></div></div>'
-        + '<div class="form-row"><div class="form-group"><label>参考答案 * <small id="answerHint" style="color:#64748b"></small></label>'
+        + '<div class="form-row"><div class="form-group"><label>参考答案 <small id="answerHint" style="color:#64748b"></small></label>'
         + '<div id="answerChoice"><input class="input" name="answer" value="' + esc(q.answer || '') + '" placeholder="如 A / ACD"></div>'
-        + '<div id="answerText"><textarea class="textarea" name="answerText">' + esc(q.answer || '') + '</textarea></div>'
+        + '<div id="answerText"><textarea class="textarea" name="answerText" rows="2">' + esc(q.answer || '') + '</textarea></div>'
         + '</div><div class="form-group"><label>原始分值 *</label><input class="input" type="number" step="0.5" min="0.5" name="score" value="' + q.score + '" required></div></div>'
-        + '<div class="form-group"><label>所属章节</label><input class="input" name="chapter" value="' + esc(q.chapter) + '"></div>'
+        + '<div class="form-row"><div class="form-group"><label>所属章节</label><input class="input" name="chapter" value="' + esc(q.chapter) + '"></div>'
+        + '<div class="form-group"><label>知识点（用于智能组卷/学情雷达）</label><input class="input" name="knowledge" value="' + esc(q.knowledge) + '"></div></div>'
+        + '<div class="form-group"><label>答案解析</label><textarea class="textarea" name="analysis" rows="2">' + esc(q.analysis) + '</textarea></div>'
         + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
         + '<button type="submit" class="btn btn-primary">保存</button></div></form>', true);
     onTypeChange();
@@ -103,23 +119,35 @@ function openForm(id) {
         e.preventDefault();
         const f = new FormData(e.target);
         const type = Number(f.get('questionType'));
-        const rawAnswer = String((type === 4 ? f.get('answerText') : f.get('answer')) || '').trim().toUpperCase().replace(/[\s，,、]+/g, '');
-        if (type === 1 && !/^[ABCD]$/.test(rawAnswer)) {
-            toast('单选题答案须为 A / B / C / D', 'error'); return;
-        }
-        if (type === 2 && (!/^[ABCD]{2,4}$/.test(rawAnswer) || new Set(rawAnswer).size !== rawAnswer.length)) {
-            toast('多选题答案须为 A-D 的不重复字母组合，如 ACD', 'error'); return;
-        }
-        if (type === 3 && !/^[AB]$/.test(rawAnswer)) {
-            toast('判断题答案须为 A（正确）或 B（错误）', 'error'); return;
+        const rawAnswer = String((type >= 4 ? f.get('answerText') : f.get('answer')) || '').trim();
+        if (type >= 1 && type <= 3) {
+            const a = rawAnswer.toUpperCase().replace(/[\s，,、]+/g, '');
+            if (type === 1 && !/^[ABCD]$/.test(a)) { toast('单选题答案须为 A / B / C / D', 'error'); return; }
+            if (type === 2 && (!/^[ABCD]{2,4}$/.test(a) || new Set(a).size !== a.length)) { toast('多选题答案须为不重复字母组合，如 ACD', 'error'); return; }
+            if (type === 3 && !/^[AB]$/.test(a)) { toast('判断题答案须为 A 或 B', 'error'); return; }
         }
         f.append('action', id ? 'update' : 'add');
         if (id) f.append('id', id);
-        if (type === 4) f.append('answer', rawAnswer || '');
-        else f.set('answer', rawAnswer);
+        f.set('answer', rawAnswer);
         f.delete('answerText');
         try { await api('/api/teacher/questions', Object.fromEntries(f)); hideModal(); toast('保存成功'); load(); }
         catch (err) { toast(err.message, 'error'); }
+    };
+}
+function openImport() {
+    showModal('<div class="modal-header"><h3>批量导入试题</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="impForm"><div class="modal-body">'
+        + '<div class="hint-box">每行一道题，用竖线 <b>|</b> 分隔：题型|题干|选项A|选项B|选项C|选项D|答案|分值|难度|章节|知识点|解析<br>'
+        + '题型可填 单选/多选/判断/简答/填空/编程 或 1~6；难度 1简单 2中等 3困难。前 7 列必填。</div>'
+        + '<textarea class="textarea" name="content" rows="10" placeholder="单选|HTTP 默认端口是？|80|443|3306|8080|A|5|1|Web基础|HTTP协议|HTTP 默认使用 80 端口"></textarea>'
+        + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
+        + '<button class="btn btn-primary">导入</button></div></form>', true);
+    document.getElementById('impForm').onsubmit = async function (e) {
+        e.preventDefault();
+        try {
+            const r = await api('/api/teacher/questions', { action: 'import', content: e.target.content.value });
+            hideModal(); toast(r); load();
+        } catch (err) { toast(err.message, 'error'); }
     };
 }
 async function del(id) {
@@ -129,7 +157,10 @@ async function del(id) {
 }
 (async function () {
     await initPage('试题管理', 'question', 2);
-    load().catch(e => toast(e.message, 'error'));
+    subjects = await api('/api/common/subjects');
+    document.getElementById('fSubject').innerHTML = '<option value="">全部科目</option>'
+        + subjects.map(s => '<option value="' + s.id + '">' + esc(s.subject_name) + '</option>').join('');
+    await load();
 })();
 </script>
 </body>

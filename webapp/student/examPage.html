@@ -13,24 +13,22 @@
 <script src="../js/common.js"></script>
 <script src="../js/examTimer.js"></script>
 <script>
-const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
+const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
 const TYPE_GROUPS = [
-    { type: 1, label: '单选题' },
-    { type: 2, label: '多选题' },
-    { type: 3, label: '判断题' },
-    { type: 4, label: '简答题' }
+    { type: 1, label: '单选题' }, { type: 2, label: '多选题' }, { type: 3, label: '判断题' },
+    { type: 4, label: '简答题' }, { type: 5, label: '填空题' }, { type: 6, label: '编程题' }
 ];
 let examId = Number(new URLSearchParams(location.search).get('examId') || 0);
 let exam = null, questions = [], answers = {};
 let currentIndex = 0, timerHandle = null, submitting = false, saving = false, retryTimer = null;
-let autoSaveInterval = null;
-const dirty = new Set();
+let autoSaveInterval = null, violationCount = 0, lastViolationAt = {};
+const dirty = new Set(), marked = new Set();
 
 function esc2(s) { return esc(s); }
 
 function getAnswer(q) {
     const type = q.questionType;
-    if (type === 4) {
+    if (type >= 4) {
         const el = document.querySelector('[name="q_' + q.id + '"]');
         return el ? el.value.trim() : (answers[q.id] || '');
     }
@@ -49,6 +47,7 @@ function buildSidebar() {
     let html = '<div class="side-title">倒计时</div>'
         + '<div class="countdown-banner">倒计时：<span id="timer">--:--:--</span></div>'
         + '<div id="saveStatus" class="exam-save-line">尚未修改答案</div>'
+        + '<div id="antiCheatTip" class="anti-cheat-bar" style="display:none"></div>'
         + '<div class="nav-groups">';
     TYPE_GROUPS.forEach(function (g) {
         const items = [];
@@ -67,6 +66,7 @@ function buildSidebar() {
         + '<div class="nav-legend">'
         + '<span class="legend-chip"><span class="legend-dot answered"></span>已答</span>'
         + '<span class="legend-chip"><span class="legend-dot current"></span>当前</span>'
+        + '<span class="legend-chip"><span class="legend-dot" style="background:#f59e0b"></span>标记</span>'
         + '</div>'
         + '<div class="side-actions">'
         + '<button type="button" class="btn btn-secondary btn-sm" id="saveBtn">立即保存</button>'
@@ -80,7 +80,8 @@ function renderNav() {
         const btn = document.getElementById('nav_' + q.id);
         if (!btn) return;
         const answered = !!(answers[q.id] && String(answers[q.id]).trim());
-        btn.className = 'nav-q-btn' + (idx === currentIndex ? ' current' : (answered ? ' answered' : ''));
+        btn.className = 'nav-q-btn' + (idx === currentIndex ? ' current' : (answered ? ' answered' : ''))
+            + (marked.has(q.id) ? ' flagged' : '');
     });
     const answeredCount = questions.filter(q => answers[q.id] && String(answers[q.id]).trim()).length;
     const p = document.getElementById('qProgress');
@@ -110,14 +111,27 @@ function renderCurrent() {
             '<label class="exam-q-option"><input type="checkbox" name="q_' + q.id + '" value="' + o[0] + '"'
             + (selected.indexOf(o[0]) >= 0 ? ' checked' : '') + '><span>' + o[0] + '. ' + esc2(o[1] || '') + '</span></label>'
         ).join('') + '</div>';
+    } else if (q.questionType === 6) {
+        body = '<textarea class="code-input" name="q_' + q.id
+            + '" placeholder="请在此编写程序代码...">' + esc2(val) + '</textarea>'
+            + '<div style="font-size:12px;color:#64748b;margin-top:6px">编程题由教师按参考答案要点人工批阅，代码会自动保存。</div>';
     } else {
         body = '<textarea class="textarea exam-q-textarea" name="q_' + q.id
-            + '" placeholder="请输入简答题答案">' + esc2(val) + '</textarea>';
+            + '" placeholder="' + (q.questionType === 5 ? '请填写填空答案（多个空用逗号分隔）' : '请输入简答题答案') + '">'
+            + esc2(val) + '</textarea>';
     }
+    const flag = marked.has(q.id);
     document.getElementById('questionBox').innerHTML =
-        '<h2 class="exam-q-stem">' + esc2(q.title) + '</h2>'
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">'
         + '<span class="exam-q-type">类型：' + (TYPE_TEXT[q.questionType] || '试题') + ' · ' + q.score + ' 分</span>'
+        + '<button type="button" class="flag-btn' + (flag ? ' active' : '') + '" id="flagBtn">'
+        + (flag ? '★ 已标记' : '☆ 标记本题') + '</button></div>'
+        + '<h2 class="exam-q-stem">' + esc2(q.title) + '</h2>'
         + '<form id="examForm">' + body + '</form>';
+    document.getElementById('flagBtn').onclick = function () {
+        if (marked.has(q.id)) marked.delete(q.id); else marked.add(q.id);
+        renderCurrent();
+    };
     document.getElementById('qCounter').textContent = '第 ' + (currentIndex + 1) + ' / ' + questions.length + ' 题';
     bindFormEvents();
     renderNav();
@@ -216,6 +230,72 @@ async function submitExam(auto) {
     }
 }
 
+function answerParams() {
+    const params = new URLSearchParams();
+    params.append('examId', examId);
+    questions.forEach(q => params.append('q_' + q.id, answers[q.id] || ''));
+    return params;
+}
+
+async function recordViolation(type, detail) {
+    if (submitting || !exam || exam.antiCheat !== 1) return;
+    const now = Date.now();
+    if (lastViolationAt[type] && now - lastViolationAt[type] < 1800) return;
+    lastViolationAt[type] = now;
+    const params = answerParams();
+    params.append('type', type);
+    params.append('detail', detail || '');
+    try {
+        const resp = await fetch(CTX + '/api/student/violation', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: params.toString()
+        });
+        const res = await resp.json();
+        if (res.ok && res.data) {
+            violationCount = res.data.violationCount || 0;
+            const tip = document.getElementById('antiCheatTip');
+            if (tip) {
+                tip.style.display = 'flex';
+                tip.className = 'anti-cheat-bar' + (violationCount >= (res.data.maxViolations || 3) - 1 ? ' danger' : '');
+                tip.innerHTML = '<span>⚠ 违规记录：<b>' + violationCount + ' / ' + res.data.maxViolations
+                    + '</b> · ' + esc(res.data.message || '') + '</span>';
+            }
+            if (res.data.autoSubmitted) {
+                submitting = true;
+                if (timerHandle) timerHandle.stop();
+                clearInterval(autoSaveInterval);
+                toast(res.data.message || '违规次数超限，已自动交卷', 'error');
+                location.href = CTX + '/student/result.html?examId=' + examId + '&submitted=1';
+            }
+        }
+    } catch (e) { /* 网络异常不影响答题 */ }
+}
+
+function bindAntiCheat() {
+    if (!exam || exam.antiCheat !== 1) return;
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) recordViolation('BLUR', '切换标签页或最小化窗口');
+    });
+    window.addEventListener('blur', function () { recordViolation('BLUR', '窗口失去焦点'); });
+    document.addEventListener('contextmenu', function (e) {
+        e.preventDefault(); recordViolation('CTX', '尝试使用右键菜单');
+    });
+    document.addEventListener('copy', function (e) {
+        e.preventDefault(); recordViolation('COPY', '尝试复制试题内容');
+    });
+    document.addEventListener('paste', function (e) {
+        e.preventDefault(); recordViolation('PASTE', '尝试粘贴内容');
+    });
+    document.addEventListener('keydown', function (e) {
+        const k = e.key || '';
+        if (k === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C'].indexOf(k.toUpperCase()) >= 0)
+                || (e.ctrlKey && k.toUpperCase() === 'U')) {
+            e.preventDefault(); recordViolation('DEVTOOLS', '尝试打开开发者工具或查看源码');
+        }
+    });
+}
+
 function bindActions() {
     document.getElementById('prevBtn').addEventListener('click', function () { goTo(currentIndex - 1); });
     document.getElementById('nextBtn').addEventListener('click', function () { goTo(currentIndex + 1); });
@@ -245,6 +325,7 @@ async function askSubmit() {
             + '<main class="exam-main">'
             + '<h1 class="exam-main-title">' + esc(exam.examName) + '</h1>'
             + '<div class="exam-main-sub">' + esc(exam.paperName) + ' · 总分 ' + exam.totalScore + ' 分 · 限时 ' + exam.timeLimit + ' 分钟</div>'
+            + (exam.examDesc ? '<div class="anti-cheat-bar"><span>📋 ' + esc(exam.examDesc) + '</span></div>' : '')
             + '<div class="exam-question-box" id="questionBox"></div>'
             + '<div class="exam-q-footer">'
             + '<button type="button" class="btn-exam-nav btn-exam-prev" id="prevBtn">上一题</button>'
@@ -258,13 +339,20 @@ async function askSubmit() {
         buildSidebar();
         renderCurrent();
         bindActions();
+        bindAntiCheat();
         timerHandle = startTimer(exam.remainingSeconds, function () {
             toast('考试时间到，系统自动交卷', 'error');
             submitExam(true);
         }, Date.now() + Number(exam.remainingSeconds) * 1000);
         autoSaveInterval = setInterval(saveDirty, 12000);
         window.addEventListener('beforeunload', function (e) {
-            if (dirty.size > 0 && !submitting) { e.preventDefault(); e.returnValue = ''; }
+            if (submitting) return;
+            if (exam.antiCheat === 1) {
+                const p = answerParams();
+                p.append('type', 'LEAVE'); p.append('detail', '关闭或刷新答题页面');
+                if (navigator.sendBeacon) navigator.sendBeacon(CTX + '/api/student/violation', p);
+            }
+            if (dirty.size > 0) { e.preventDefault(); e.returnValue = ''; }
         });
     } catch (e) {
         document.getElementById('examRoot').innerHTML = '<div class="content"><div class="alert alert-danger">'

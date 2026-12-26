@@ -3,7 +3,7 @@ package com.exam.entity;
 import java.math.BigDecimal;
 import java.util.Date;
 
-/** 试题实体：questionType 1=单选 2=多选 3=判断 4=简答 */
+/** 试题实体：questionType 1=单选 2=多选 3=判断 4=简答 5=填空 6=编程 */
 public class Question {
     private Integer id;
     private String title;
@@ -18,6 +18,9 @@ public class Question {
     private String chapter;
     private Integer teacherId;
     private Date createTime;
+    private Integer subjectId;
+    private String knowledge;
+    private String analysis;
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
@@ -45,4 +48,10 @@ public class Question {
     public void setTeacherId(Integer teacherId) { this.teacherId = teacherId; }
     public Date getCreateTime() { return createTime; }
     public void setCreateTime(Date createTime) { this.createTime = createTime; }
+    public Integer getSubjectId() { return subjectId; }
+    public void setSubjectId(Integer subjectId) { this.subjectId = subjectId; }
+    public String getKnowledge() { return knowledge; }
+    public void setKnowledge(String knowledge) { this.knowledge = knowledge; }
+    public String getAnalysis() { return analysis; }
+    public void setAnalysis(String analysis) { this.analysis = analysis; }
 }

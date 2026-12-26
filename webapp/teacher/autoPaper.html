@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><title>智能组卷 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="banner-gradient">
+                <div><h2>智能组卷引擎</h2><p>基于题型配额、难度比例与知识点覆盖度的约束满足 + 适应度局部搜索，一键生成均衡试卷</p></div>
+                <span class="tag tag-green" id="bankTotal">题库加载中</span>
+            </div>
+            <div class="chart-grid">
+                <div class="card chart-card"><div class="card-header"><h3>题库题型分布</h3></div><div class="card-body" id="typeChart"></div></div>
+                <div class="card chart-card"><div class="card-header"><h3>知识点覆盖（Top 8）</h3></div><div class="card-body" id="knowledgeChart"></div></div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header"><h3>组卷参数配置</h3></div>
+                    <div class="card-body">
+                        <form id="form">
+                            <div class="form-row">
+                                <div class="form-group"><label>试卷名称</label><input class="input" name="paperName" value="智能组卷试卷" required></div>
+                                <div class="form-group"><label>考试时长（分钟）</label><input class="input" type="number" name="timeLimit" value="45" min="5" max="300"></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label>所属科目</label><select class="input" name="subjectId" id="subjectSel"><option value="0">全部科目</option></select></div>
+                                <div class="form-group"><label>知识点多样性权重 (0~1)</label><input class="input" type="number" name="knowledgeWeight" value="0.6" min="0" max="1" step="0.1"></div>
+                            </div>
+                            <h4 style="margin:8px 0 10px;font-size:14px">各题型抽取数量</h4>
+                            <div class="form-row">
+                                <div class="form-group"><label>单选题</label><input class="input" type="number" name="type1" value="4" min="0"></div>
+                                <div class="form-group"><label>多选题</label><input class="input" type="number" name="type2" value="2" min="0"></div>
+                                <div class="form-group"><label>判断题</label><input class="input" type="number" name="type3" value="2" min="0"></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label>填空题</label><input class="input" type="number" name="type5" value="1" min="0"></div>
+                                <div class="form-group"><label>简答题</label><input class="input" type="number" name="type4" value="1" min="0"></div>
+                                <div class="form-group"><label>编程题</label><input class="input" type="number" name="type6" value="0" min="0"></div>
+                            </div>
+                            <h4 style="margin:8px 0 10px;font-size:14px">难度目标比例（自动归一化）</h4>
+                            <div class="form-row">
+                                <div class="form-group"><label>简单</label><input class="input" type="number" name="ratio1" value="0.5" min="0" step="0.1"></div>
+                                <div class="form-group"><label>中等</label><input class="input" type="number" name="ratio2" value="0.3" min="0" step="0.1"></div>
+                                <div class="form-group"><label>困难</label><input class="input" type="number" name="ratio3" value="0.2" min="0" step="0.1"></div>
+                            </div>
+                            <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px">✦ 生成智能试卷</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>组卷结果与质量评估</h3><a href="paperList.html">前往试卷管理</a></div>
+                    <div class="card-body" id="result"><div class="empty">设置参数后点击「生成智能试卷」</div></div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script src="../js/charts.js"></script>
+<script>
+(async function () {
+    await initPage('智能组卷', 'autoPaper', 2);
+    const p = await api('/api/teacher/autoPaper');
+    document.getElementById('bankTotal').textContent = '当前题库 ' + p.total + ' 道题';
+    Charts.bar(document.getElementById('typeChart'), (p.byType || []).map(x => ({ name: typeName(x.type), value: x.cnt })));
+    Charts.bar(document.getElementById('knowledgeChart'), (p.byKnowledge || []).map(x => ({ name: x.name, value: x.cnt })), { color: '#8b5cf6' });
+    const subjects = await api('/api/common/subjects');
+    document.getElementById('subjectSel').innerHTML = '<option value="0">全部科目</option>'
+        + subjects.map(s => '<option value="' + s.id + '">' + esc(s.subject_name) + '</option>').join('');
+
+    document.getElementById('form').onsubmit = async function (e) {
+        e.preventDefault();
+        const d = new FormData(e.target);
+        try {
+            const r = await api('/api/teacher/autoPaper', Object.fromEntries(d));
+            const m = r.metrics || {};
+            document.getElementById('result').innerHTML =
+                '<div class="analysis-metrics">'
+                + '<div class="metric-box"><div class="m-val">' + esc(r.paperCode) + '</div><div class="m-label">试卷编码</div></div>'
+                + '<div class="metric-box"><div class="m-val">' + m.questionCount + '</div><div class="m-label">题目数量</div></div>'
+                + '<div class="metric-box"><div class="m-val">' + m.totalScore + '</div><div class="m-label">试卷总分</div></div>'
+                + '<div class="metric-box"><div class="m-val">' + m.knowledgeCoverage + '</div><div class="m-label">覆盖知识点</div></div>'
+                + '<div class="metric-box"><div class="m-val">' + m.fitnessScore + '%</div><div class="m-label">组卷适配度</div></div>'
+                + '</div>'
+                + '<div class="hint-box">难度分布：' + Object.entries(m.difficultyDistribution || {}).map(x => esc(x[0]) + ' ' + x[1] + ' 题').join(' · ')
+                + '<br>试卷已自动保存，可在「试卷管理」中查看或发布考试。</div>'
+                + '<table class="table"><thead><tr><th>#</th><th>题型</th><th>题干</th><th>难度</th><th>知识点</th><th>分值</th></tr></thead><tbody>'
+                + (r.questions || []).map((q, i) => '<tr><td>' + (i + 1) + '</td><td>' + typeName(q.questionType)
+                    + '</td><td>' + esc(q.title) + '</td><td>' + diffName(q.difficulty) + '</td><td>'
+                    + esc(q.knowledge || q.chapter || '-') + '</td><td>' + q.score + '</td></tr>').join('')
+                + '</tbody></table>';
+            toast('智能组卷完成：' + r.paperName);
+        } catch (err) { toast(err.message, 'error'); }
+    };
+})();
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@
 </div>
 <script src="../js/common.js"></script>
 <script>
-const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
+const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
 const params = new URLSearchParams(location.search);
 const examId = Number(params.get('examId') || 0);
 const justSubmitted = params.get('submitted') === '1';
@@ -32,7 +32,8 @@ function renderList(list) {
         + '<td>' + fmt(r.submitTime) + '</td>'
         + '<td>' + (r.pendingCount > 0 ? '<span class="badge badge-warning">简答题待批阅</span>' : '<span class="badge badge-success">已完成</span>') + '</td>'
         + '<td class="text-right">' + (r.submitStatus == 1
-            ? '<button class="btn btn-primary btn-sm" onclick="detail(' + r.examId + ')">作答详情</button>'
+            ? '<button class="btn btn-primary btn-sm" onclick="detail(' + r.examId + ')">作答详情</button> '
+                + '<a class="btn btn-secondary btn-sm" href="dispute.html?examId=' + r.examId + '">成绩争议</a>'
             : '<a class="btn btn-secondary btn-sm" href="examList.html">去考试</a>') + '</td></tr>'
     ).join('') : '<tr><td colspan="8" class="empty">暂无成绩记录，请参加考试后查看</td></tr>';
     html += '</tbody></table></div></div>';
@@ -46,7 +47,8 @@ async function detail(id) {
     if (justSubmitted) html += '<div class="alert alert-success">' + esc((d.answers.some(a => a.questionType === 4) ? '交卷成功，简答题等待教师批阅。' : '交卷成功，成绩已自动结算。')) + '</div>';
     html += '<div style="margin-bottom:14px"><button class="btn btn-secondary btn-sm" onclick="renderList(cachedList)">&larr; 返回成绩列表</button></div>'
         + '<div class="card"><div class="card-header"><h3>' + esc(d.exam.examName) + ' - 成绩详情</h3>'
-        + '<span class="badge badge-primary">得分 ' + d.score + ' / ' + d.exam.totalScore + ' 分</span></div>'
+        + '<div class="btn-group"><span class="badge badge-primary">得分 ' + d.score + ' / ' + d.exam.totalScore + ' 分</span>'
+        + '<a class="btn btn-secondary btn-sm" href="dispute.html?examId=' + d.exam.id + '">发起成绩争议</a></div></div>'
         + '<div class="card-body">'
         + '<div class="alert alert-info">交卷时间：' + fmt(d.submitTime)
         + (pending > 0 ? '　|　还有 ' + pending + ' 道简答题待教师批阅，总分可能更新' : '　|　全部题目已批阅完成') + '</div>';

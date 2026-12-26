@@ -144,6 +144,10 @@ public class ScoreDao {
                 s.setSubmitStatus(rs.getInt("submit_status"));
                 s.setSubmitTime(rs.getTimestamp("submit_time"));
                 s.setStartAnswerTime(rs.getTimestamp("start_answer_time"));
+                try {
+                    s.setViolationCount(rs.getObject("violation_count") == null ? 0 : rs.getInt("violation_count"));
+                    s.setAutoSubmitted(rs.getObject("auto_submitted") == null ? 0 : rs.getInt("auto_submitted"));
+                } catch (Exception ignored) {}
                 return s;
             } finally {
                 DBUtil.closeQuietly(rs);
@@ -336,7 +340,7 @@ public class ScoreDao {
                     + "JOIN user u ON a.student_id=u.id "
                     + "LEFT JOIN `class` c ON u.class_id=c.id "
                     + "LEFT JOIN paper_question pq ON pq.paper_id=e.paper_id AND pq.question_id=q.id "
-                    + "WHERE e.teacher_id=? AND q.question_type=4 AND a.score_got IS NULL "
+                    + "WHERE e.teacher_id=? AND q.question_type IN (4,6) AND a.score_got IS NULL "
                     + "ORDER BY a.exam_id DESC, a.id";
             pst = conn.prepareStatement(sql);
             pst.setInt(1, teacherId);

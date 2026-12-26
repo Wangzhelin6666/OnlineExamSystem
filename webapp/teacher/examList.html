@@ -36,7 +36,9 @@ async function load() {
         + '<td>' + (e.allowRetry == 1 ? '允许' : '不允许') + '</td>'
         + '<td><span class="badge ' + STATUS_CLASS[e.status] + '">' + STATUS_TEXT[e.status] + '</span></td>'
         + '<td>' + e.submitted + ' / ' + e.attendees + '</td>'
-        + '<td class="text-right"><div class="btn-group">'
+        +         '<td class="text-right"><div class="btn-group">'
+        + '<a class="btn btn-secondary btn-sm" href="monitor.html?examId=' + e.id + '">监控</a>'
+        + '<a class="btn btn-secondary btn-sm" href="analysis.html?examId=' + e.id + '">分析</a>'
         + '<a class="btn btn-secondary btn-sm" href="scoreStat.html?examId=' + e.id + '">成绩</a>'
         + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + e.id + ')">编辑</button>'
         + '<button class="btn btn-danger btn-sm" onclick="del(' + e.id + ')">删除</button></div></td></tr>'
@@ -45,7 +47,8 @@ async function load() {
 function openForm(id) {
     const e = id ? exams.find(x => x.id === id) : {
         examName: '', paperId: papers.length ? papers[0].id : '',
-        startTime: nowLocalInput(5), endTime: nowLocalInput(60 * 24 * 7), allowRetry: 0
+        startTime: nowLocalInput(5), endTime: nowLocalInput(60 * 24 * 7), allowRetry: 0,
+        antiCheat: 1, maxViolations: 3, shuffleQuestions: 0, showAnswer: 1, examDesc: ''
     };
     const paperOpts = papers.map(p =>
         '<option value="' + p.id + '"' + (p.id == e.paperId ? ' selected' : '') + '>'
@@ -59,10 +62,21 @@ function openForm(id) {
         + (id && e.submitted > 0 ? '<input type="hidden" name="paperId" value="' + e.paperId + '">' : '') + '</div>'
         + '<div class="form-row"><div class="form-group"><label>开始时间 *</label><input class="input" type="datetime-local" name="startTime" value="' + esc(e.startTime) + '" required></div>'
         + '<div class="form-group"><label>结束时间 *</label><input class="input" type="datetime-local" name="endTime" value="' + esc(e.endTime) + '" required></div></div>'
-        + '<div class="form-group"><label>是否允许重考</label><select class="select" name="allowRetry">'
+        + '<div class="form-row"><div class="form-group"><label>是否允许重考</label><select class="select" name="allowRetry">'
         + '<option value="0"' + (e.allowRetry == 0 ? ' selected' : '') + '>不允许（提交后不可再作答）</option>'
         + '<option value="1"' + (e.allowRetry == 1 ? ' selected' : '') + '>允许重考</option></select></div>'
-        + '<div class="alert alert-info" style="margin-bottom:0">提示：学生进入考试后，系统会记录开始答题时间，按试卷时长与考试结束时间中较早者倒计时并校验交卷。</div>'
+        + '<div class="form-group"><label>防作弊监控</label><select class="select" name="antiCheat">'
+        + '<option value="1"' + (e.antiCheat !== 0 ? ' selected' : '') + '>开启（切屏/复制/右键记录）</option>'
+        + '<option value="0"' + (e.antiCheat === 0 ? ' selected' : '') + '>关闭</option></select></div>'
+        + '<div class="form-group"><label>违规自动交卷阈值</label><input class="input" type="number" name="maxViolations" min="1" max="20" value="' + (e.maxViolations || 3) + '"></div></div>'
+        + '<div class="form-row"><div class="form-group"><label>随机打乱题序</label><select class="select" name="shuffleQuestions">'
+        + '<option value="0"' + (e.shuffleQuestions != 1 ? ' selected' : '') + '>固定题序</option>'
+        + '<option value="1"' + (e.shuffleQuestions == 1 ? ' selected' : '') + '>按考生随机打乱</option></select></div>'
+        + '<div class="form-group"><label>交卷后显示答案</label><select class="select" name="showAnswer">'
+        + '<option value="1"' + (e.showAnswer !== 0 ? ' selected' : '') + '>显示</option>'
+        + '<option value="0"' + (e.showAnswer === 0 ? ' selected' : '') + '>隐藏</option></select></div></div>'
+        + '<div class="form-group"><label>考前须知</label><textarea class="textarea" name="examDesc" rows="2">' + esc(e.examDesc || '') + '</textarea></div>'
+        + '<div class="alert alert-info" style="margin-bottom:0">提示：学生进入考试后，系统会记录开始答题时间，按试卷时长与考试结束时间中较早者倒计时并校验交卷；切屏/复制等违规写入监控日志，达阈值自动交卷。</div>'
         + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">取消</button>'
         + '<button type="submit" class="btn btn-primary">保存</button></div></form>');
     document.getElementById('eForm').onsubmit = async function (ev) {

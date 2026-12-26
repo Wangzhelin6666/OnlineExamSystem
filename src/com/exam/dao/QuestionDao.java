@@ -17,6 +17,11 @@ public class QuestionDao {
     }
 
     public List<Question> findByFilter(Integer questionType, Integer difficulty, String chapter, Integer teacherId) {
+        return findByFilter(questionType, difficulty, chapter, teacherId, null);
+    }
+
+    public List<Question> findByFilter(Integer questionType, Integer difficulty, String chapter,
+                                       Integer teacherId, Integer subjectId) {
         List<Question> list = new ArrayList<>();
         Connection conn = null;
         PreparedStatement pst = null;
@@ -36,6 +41,9 @@ public class QuestionDao {
             }
             if (teacherId != null && teacherId > 0) {
                 sql.append(" AND teacher_id=?"); params.add(teacherId);
+            }
+            if (subjectId != null && subjectId > 0) {
+                sql.append(" AND subject_id=?"); params.add(subjectId);
             }
             sql.append(" ORDER BY id DESC");
             pst = conn.prepareStatement(sql.toString());
@@ -74,7 +82,8 @@ public class QuestionDao {
         try {
             conn = DBUtil.getConn();
             String sql = "INSERT INTO question(title,question_type,option_a,option_b,option_c,option_d,"
-                    + "answer,score,difficulty,chapter,teacher_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)";
+                    + "answer,score,difficulty,chapter,teacher_id,subject_id,knowledge,analysis) "
+                    + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
             pst = conn.prepareStatement(sql);
             pst.setString(1, q.getTitle());
             pst.setInt(2, q.getQuestionType());
@@ -87,6 +96,9 @@ public class QuestionDao {
             pst.setInt(9, q.getDifficulty() == null ? 1 : q.getDifficulty());
             pst.setString(10, q.getChapter());
             pst.setInt(11, q.getTeacherId());
+            pst.setObject(12, q.getSubjectId());
+            pst.setString(13, q.getKnowledge());
+            pst.setString(14, q.getAnalysis());
             return pst.executeUpdate() > 0;
         } catch (Exception e) {
             e.printStackTrace();
@@ -102,7 +114,8 @@ public class QuestionDao {
         try {
             conn = DBUtil.getConn();
             String sql = "UPDATE question SET title=?,question_type=?,option_a=?,option_b=?,option_c=?,"
-                    + "option_d=?,answer=?,score=?,difficulty=?,chapter=? WHERE id=? AND teacher_id=?";
+                    + "option_d=?,answer=?,score=?,difficulty=?,chapter=?,subject_id=?,knowledge=?,analysis=? "
+                    + "WHERE id=? AND teacher_id=?";
             pst = conn.prepareStatement(sql);
             pst.setString(1, q.getTitle());
             pst.setInt(2, q.getQuestionType());
@@ -114,8 +127,11 @@ public class QuestionDao {
             pst.setBigDecimal(8, q.getScore());
             pst.setInt(9, q.getDifficulty() == null ? 1 : q.getDifficulty());
             pst.setString(10, q.getChapter());
-            pst.setInt(11, q.getId());
-            pst.setInt(12, q.getTeacherId());
+            pst.setObject(11, q.getSubjectId());
+            pst.setString(12, q.getKnowledge());
+            pst.setString(13, q.getAnalysis());
+            pst.setInt(14, q.getId());
+            pst.setInt(15, q.getTeacherId());
             return pst.executeUpdate() > 0;
         } catch (Exception e) {
             e.printStackTrace();
@@ -123,6 +139,46 @@ public class QuestionDao {
             DBUtil.close(conn, pst, null);
         }
         return false;
+    }
+
+    /** 批量导入试题（单次事务，任一行非法则整体回滚） */
+    public int batchAdd(List<Question> list) throws Exception {
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConn();
+            conn.setAutoCommit(false);
+            String sql = "INSERT INTO question(title,question_type,option_a,option_b,option_c,option_d,"
+                    + "answer,score,difficulty,chapter,teacher_id,subject_id,knowledge,analysis) "
+                    + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+            try (PreparedStatement pst = conn.prepareStatement(sql)) {
+                for (Question q : list) {
+                    pst.setString(1, q.getTitle());
+                    pst.setInt(2, q.getQuestionType());
+                    pst.setString(3, q.getOptionA());
+                    pst.setString(4, q.getOptionB());
+                    pst.setString(5, q.getOptionC());
+                    pst.setString(6, q.getOptionD());
+                    pst.setString(7, q.getAnswer());
+                    pst.setBigDecimal(8, q.getScore());
+                    pst.setInt(9, q.getDifficulty() == null ? 1 : q.getDifficulty());
+                    pst.setString(10, q.getChapter());
+                    pst.setInt(11, q.getTeacherId());
+                    pst.setObject(12, q.getSubjectId());
+                    pst.setString(13, q.getKnowledge());
+                    pst.setString(14, q.getAnalysis());
+                    pst.addBatch();
+                }
+                pst.executeBatch();
+            }
+            conn.commit();
+            return list.size();
+        } catch (Exception e) {
+            DBUtil.rollbackAndClose(conn);
+            conn = null;
+            throw e;
+        } finally {
+            if (conn != null) DBUtil.close(conn, null, null);
+        }
     }
 
     /** 已被试卷引用的试题不允许删除，防止破坏历史试卷 */
@@ -165,6 +221,9 @@ public class QuestionDao {
         q.setChapter(rs.getString("chapter"));
         q.setTeacherId(rs.getInt("teacher_id"));
         q.setCreateTime(rs.getTimestamp("create_time"));
+        q.setSubjectId(rs.getObject("subject_id") == null ? null : rs.getInt("subject_id"));
+        q.setKnowledge(rs.getString("knowledge"));
+        q.setAnalysis(rs.getString("analysis"));
         return q;
     }
 }

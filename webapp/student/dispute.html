@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><title>成绩争议 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-role="3">
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="card" id="studentPanel" style="display:none;margin-bottom:16px">
+                <div class="card-header"><h3>发起成绩争议</h3></div>
+                <div class="card-body">
+                    <div class="hint-box">如对主观题评分或客观题判分有异议，可在此提交申诉，教师受理后复核并调整成绩。</div>
+                    <form id="submitForm">
+                        <div class="form-group"><label>选择考试</label><select class="input" name="examId" id="examSel" required></select></div>
+                        <div class="form-group"><label>申诉理由（不少于 5 字）</label><textarea class="input" name="reason" rows="3" required minlength="5" placeholder="请说明题号、疑义及理由..."></textarea></div>
+                        <button class="btn btn-primary">提交申诉</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card"><div class="card-header"><h3>我的申诉记录</h3></div><div class="card-body" id="list"></div></div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js"></script>
+<script src="../js/dispute.js"></script>
+</body>
+</html>

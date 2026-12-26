@@ -5,61 +5,16 @@
     <title>管理员首页 - 在线考试系统</title>
     <link rel="stylesheet" href="../css/style.css">
 </head>
-<body>
+<body data-role="1">
 <div class="app-shell">
     <aside class="sidebar" id="sidebar"></aside>
     <div class="main">
         <header class="topbar" id="topbar"></header>
-        <main class="content">
-            <div class="grid grid-4" style="margin-bottom:20px">
-                <div class="stat-card"><div class="stat-icon">▤</div><div><div class="stat-label">班级总数</div><div class="stat-value" id="statClass">-</div></div></div>
-                <div class="stat-card"><div class="stat-icon green">◈</div><div><div class="stat-label">用户总数</div><div class="stat-value" id="statUser">-</div></div></div>
-                <div class="stat-card"><div class="stat-icon cyan">✎</div><div><div class="stat-label">教师账号</div><div class="stat-value" id="statTeacher">-</div></div></div>
-                <div class="stat-card"><div class="stat-icon orange">✓</div><div><div class="stat-label">学生账号</div><div class="stat-value" id="statStudent">-</div></div></div>
-            </div>
-            <div class="grid grid-2">
-                <div class="card">
-                    <div class="card-header"><h3>快捷操作</h3></div>
-                    <div class="card-body">
-                        <div class="btn-group">
-                            <a class="btn btn-primary" href="classList.html">管理班级</a>
-                            <a class="btn btn-secondary" href="userList.html">管理师生账号</a>
-                            <a class="btn btn-secondary" href="noticeList.html">发布公告</a>
-                            <a class="btn btn-secondary" href="logList.html">查看操作日志</a>
-                        </div>
-                        <div class="alert alert-info" style="margin-top:18px;margin-bottom:0">
-                            管理员负责维护班级与师生账号、公告及日志；题库、组卷、考试发布与阅卷由教师完成，学生仅参与答题与成绩查询。
-                        </div>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="card-header"><h3>系统公告</h3><a href="noticeList.html">管理公告</a></div>
-                    <div class="card-body"><ul class="notice-list" id="noticeList"><li class="empty">加载中...</li></ul></div>
-                </div>
-            </div>
-        </main>
+        <main class="content" id="dashboardRoot"></main>
     </div>
 </div>
 <script src="../js/common.js"></script>
-<script>
-(async function () {
-    await initPage('管理员首页', 'home', 1);
-    try {
-        const [classes, users, notices] = await Promise.all([
-            api('/api/admin/classes'), api('/api/admin/users'), api('/api/common/notices')
-        ]);
-        document.getElementById('statClass').textContent = classes.length;
-        document.getElementById('statUser').textContent = users.length;
-        document.getElementById('statTeacher').textContent = users.filter(u => u.role === 2).length;
-        document.getElementById('statStudent').textContent = users.filter(u => u.role === 3).length;
-        const box = document.getElementById('noticeList');
-        box.innerHTML = notices.length ? notices.slice(0, 6).map(n =>
-            '<li><div class="notice-title">' + esc(n.title) + '</div>'
-            + '<div class="notice-meta">' + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + '</div>'
-            + '<div class="notice-content">' + esc(n.content) + '</div></li>'
-        ).join('') : '<li class="empty">暂无公告</li>';
-    } catch (e) { toast(e.message, 'error'); }
-})();
-</script>
+<script src="../js/charts.js"></script>
+<script src="../js/dashboard.js"></script>
 </body>
 </html>

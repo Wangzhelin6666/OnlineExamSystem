@@ -91,9 +91,52 @@ check "不存在的考试返回404" "404" "$(status_of -b "$TMP/student.jar" "$B
 check "非法分页参数不报错" 1 "$(body_of -b "$TMP/admin.jar" "$BASE/api/admin/users?page=abc&size=-1" | grep -c '"ok":true')"
 curl -s --max-time 10 -b "$TMP/student.jar" -c "$TMP/student.jar" -o /dev/null "$BASE/logout"
 check "退出登录后接口失效" "401" "$(status_of -b "$TMP/student.jar" "$BASE/api/common/profile")"
+S=$(login student); check "学生重新登录" 0 "$S"
+
+# ---------- 7. v2 增强功能 ----------
+for spec in \
+  "管理员仪表盘|admin|/api/common/dashboard" \
+  "教师仪表盘|teacher|/api/common/dashboard" \
+  "学生仪表盘|student|/api/common/dashboard" \
+  "科目列表|admin|/api/common/subjects" \
+  "教师题库画像|teacher|/api/teacher/autoPaper" \
+  "教师考试分析JSON|teacher|/api/teacher/analysis?examId=1" \
+  "教师考试监控|teacher|/api/teacher/monitor?examId=1" \
+  "学生错题本|student|/api/student/mistakes" \
+  "学生成绩争议列表|student|/api/student/disputes" \
+  "教师成绩争议列表|teacher|/api/teacher/disputes" \
+  "管理员异议列表|admin|/api/admin/disputes" \
+  "Trie前缀检索|teacher|/api/teacher/questions?prefix=JDBC" ; do
+    IFS='|' read -r name role path <<< "$spec"
+    body=$(body_of -b "$TMP/$role.jar" "$BASE$path")
+    if echo "$body" | grep -q '"ok":true'; then r=0; else r=1; fi
+    check "$name" 0 "$r" "$(echo "$body" | head -c 80)"
+done
+
+check "仪表盘返回连接池指标" 1 "$(body_of -b "$TMP/admin.jar" "$BASE/api/common/dashboard" | grep -c '"pool":{')"
+check "学生访问教师监控被拒" "403" "$(status_of -b "$TMP/student.jar" "$BASE/api/teacher/monitor?examId=1")"
+check "违规接口非法考试返回404" "404" "$(status_of -b "$TMP/student.jar" -X POST -d 'examId=99999&type=BLUR' "$BASE/api/student/violation")"
+
+XLSX_FILE="$TMP/analysis.xlsx"
+XLSX_CODE=$(curl -s --max-time 20 -b "$TMP/teacher.jar" -o "$XLSX_FILE" -w '%{http_code}' "$BASE/api/teacher/analysis?examId=1&action=export")
+check "考试分析三Sheet导出" "200" "$XLSX_CODE"
+check "导出文件为有效xlsx压缩包" 1 "$(head -c 2 "$XLSX_FILE" | grep -c 'PK')"
+
+AUTO_BODY=$(body_of -b "$TMP/teacher.jar" -X POST \
+    -d 'paperName=冒烟测试-智能组卷&type1=2&type3=1&type5=1&ratio1=0.5&ratio2=0.3&ratio3=0.2' \
+    "$BASE/api/teacher/autoPaper")
+check "智能组卷返回结构化题目" 1 "$(echo "$AUTO_BODY" | grep -c '"questionType"')"
+check "智能组卷无对象地址泄漏" 0 "$(echo "$AUTO_BODY" | grep -c 'com.exam.entity.Question@')"
+if echo "$AUTO_BODY" | grep -q '"paperId"'; then
+    AUTO_PID=$(echo "$AUTO_BODY" | sed -n 's/.*"paperId":\([0-9]*\).*/\1/p')
+    if [ -n "${MYSQL_BIN:-}" ] && [ -f "$MYSQL_BIN" ] && [ -n "$AUTO_PID" ]; then
+        "$MYSQL_BIN" -uexamuser -p123456 exam_system \
+            -e "DELETE FROM paper_question WHERE paper_id=$AUTO_PID; DELETE FROM paper WHERE id=$AUTO_PID;" >/dev/null 2>&1
+    fi
+fi
 
 echo
 echo "=== 结果：PASS=$PASS FAIL=$FAIL 合计=$((PASS+FAIL)) ==="
-rm -f "$TMP"/*.jar "$TMP"/*.login
+rm -f "$TMP"/*.jar "$TMP"/*.login "$TMP"/*.xlsx
 rmdir "$TMP" 2>/dev/null
 [ "$FAIL" -eq 0 ]
