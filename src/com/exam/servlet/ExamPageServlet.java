@@ -83,6 +83,31 @@ public class ExamPageServlet extends BaseServlet {
             return;
         }
 
+        // 允许重考：按本次实际进入时刻重新起算，并清除上一次作答与成绩，避免沿用旧起算时间误判超时
+        if (submitted) {
+            Date retryStart = com.exam.util.ExamTimeService.minStart(exam, student.getId());
+            Date now = new Date();
+            if (now.after(retryStart)) retryStart = now;
+            try (java.sql.Connection conn = com.exam.util.DBUtil.getConn()) {
+                try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM student_exam_answer WHERE exam_id=? AND student_id=?")) {
+                    ps.setInt(1, examId);
+                    ps.setInt(2, student.getId());
+                    ps.executeUpdate();
+                }
+                try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE student_exam_score SET start_answer_time=?, submit_time=NULL, "
+                        + "submit_status=0, total_score=0, auto_submitted=0 WHERE exam_id=? AND student_id=?")) {
+                    ps.setTimestamp(1, new java.sql.Timestamp(retryStart.getTime()));
+                    ps.setInt(2, examId);
+                    ps.setInt(3, student.getId());
+                    ps.executeUpdate();
+                }
+            } catch (Exception e) {
+                System.err.println("[ExamPageServlet] 重考重置失败: " + e.getMessage());
+            }
+        }
+
         scoreDao.ensureStartAnswerTime(examId, student.getId());
         score = scoreDao.findScore(examId, student.getId());
         Date startAnswer = com.exam.util.ExamTimeService.normalizeStart(
