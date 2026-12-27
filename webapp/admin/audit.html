@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全链路审计与隐私合规 - 在线考试系统</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.timeline{border-left:2px solid #cbd5e1;margin-left:8px;padding-left:16px}
+.timeline-item{position:relative;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}
+.timeline-item::before{content:'';position:absolute;left:-22px;top:14px;width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid #fff}
+.timeline-item.risk::before{background:#ef4444}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+<header class="topbar" id="topbar"></header>
+<main class="content">
+<div class="alert alert-info">考前身份核验 → 考中服务端心跳/设备指纹/风险预警 → 考后交卷仲裁与争议复核：全链路可信留痕，AI/规则仅作风险提示，最终作弊认定由人工复核完成。</div>
+<div class="filter-bar">
+    <select class="input" id="examSel" onchange="loadCandidates()" style="max-width:260px"></select>
+    <select class="input" id="studentSel" onchange="loadAudit()" style="max-width:260px"></select>
+    <button class="btn btn-primary btn-sm" onclick="loadAudit()">查询全链路留痕</button>
+</div>
+<div id="auditContent"><div class="empty">请选择考试与考生</div></div>
+<div class="section-title">隐私与合规策略</div>
+<div class="card"><div class="card-header"><h3>音视频采集范围、留存周期与访问控制</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="policyTable"></table></div></div></div>
+</main></div></div>
+<script src="../js/common.js"></script>
+<script>
+let candidates = [], policies = [];
+async function loadCandidates() {
+    const examId = document.getElementById('examSel').value;
+    if (!examId) return;
+    const d = await api('/api/admin/candidates', { examId: examId }, 'GET');
+    candidates = d.list || [];
+    document.getElementById('studentSel').innerHTML = candidates.map(c =>
+        '<option value="' + c.studentId + '">' + esc(c.realName || c.username) + '（' + esc(c.username)
+        + ' · 批次' + c.batchNo + ' · 风险' + c.riskLevel + '）</option>').join('');
+    await loadAudit();
+}
+async function loadAudit() {
+    const examId = document.getElementById('examSel').value;
+    const studentId = document.getElementById('studentSel').value;
+    if (!examId || !studentId) return;
+    const d = await api('/api/admin/audit', { examId: examId, studentId: studentId }, 'GET');
+    const cand = (d.candidate || [])[0] || {}, score = (d.score || [])[0] || {}, risk = d.risk || {};
+    const timeline = d.timeline || [];
+    let html = '<div class="kpi-grid">'
+        + [['核验状态', ['未核验','实名通过','人脸通过','环境通过','人工复核通过'][cand.verify_status || 0]],
+           ['服务端风险', risk.levelName || '正常（' + risk.score + ' 分）'],
+           ['违规 / 心跳缺口', risk.violations + ' / ' + risk.heartbeatLoss],
+           ['答题事件编辑', (d.answerEvents || []).reduce((a, b) => a + Number(b.edits || 0), 0) + ' 次']]
+        .map(([l, v]) => '<div class="kpi-card"><div class="stat-label">' + l + '</div><div class="stat-value" style="font-size:18px">' + esc(v) + '</div></div>').join('')
+        + '</div>'
+        + '<div class="grid-2"><div class="card"><div class="card-header"><h3>全链路时间线（服务端可信留痕）</h3></div><div class="card-body"><div class="timeline">'
+        + (timeline.length ? timeline.map(e => '<div class="timeline-item' + (e.risk_level >= 2 ? ' risk' : '') + '">'
+            + '<b>' + esc(e.event_type) + '</b> <span class="badge ' + (e.risk_level >= 2 ? 'badge-warning' : 'badge-muted') + '">'
+            + esc(e.source) + ' · 风险' + e.risk_level + '</span> <span style="color:#64748b">' + fmt(e.create_time) + '</span>'
+            + '<div style="color:#475569;margin-top:3px">' + esc(e.detail) + '</div>'
+            + '<div style="font-size:11px;color:#94a3b8">指纹 ' + esc(e.device_fp || '-') + ' · IP ' + esc(e.ip || '-') + ' · 处置 ' + esc(e.action) + '</div></div>').join('')
+            : '<div class="empty">暂无留痕</div>') + '</div></div></div>'
+        + '<div><div class="card"><div class="card-header"><h3>人工复核裁定</h3></div><div class="card-body">'
+        + '<p style="font-size:13px;color:#475569">风险分级仅用于预警与人工复核输入，不直接由 AI 判定作弊。复核结论将作为服务端审计事件永久留痕。</p>'
+        + '<div class="form-group"><label>复核结论</label><textarea class="textarea" id="conclusion" placeholder="例如：心跳缺口由机房断电导致，经核实不构成违规，予以撤销预警"></textarea></div>'
+        + '<button class="btn btn-primary btn-sm" onclick="submitConclusion()">归档人工复核结论</button></div></div>'
+        + '<div class="card" style="margin-top:14px"><div class="card-header"><h3>考后成绩与争议</h3></div><div class="card-body">'
+        + '<p style="font-size:13px">提交状态：' + (score.submit_status === 1 ? '已交卷' : '未交卷')
+        + ' · 总分：' + esc(score.total_score === undefined ? '-' : score.total_score)
+        + ' · 自动交卷：' + (score.auto_submitted === 1 ? '是' : '否') + '</p>'
+        + '<p style="font-size:13px">争议记录：' + ((d.disputes || []).length
+            ? (d.disputes || []).map(x => '#' + x.id + ' ' + esc(x.reason) + '（状态' + x.status + '）').join('；') : '无') + '</p>'
+        + '</div></div></div></div>';
+    document.getElementById('auditContent').innerHTML = html;
+}
+async function submitConclusion() {
+    const conclusion = document.getElementById('conclusion').value.trim();
+    if (!conclusion) { toast('请填写复核结论', 'error'); return; }
+    await api('/api/admin/audit', {
+        action: 'resolve', examId: document.getElementById('examSel').value,
+        studentId: document.getElementById('studentSel').value, conclusion: conclusion
+    });
+    toast('人工复核结论已归档'); loadAudit();
+}
+async function loadPolicies() {
+    const d = await api('/api/admin/compliance', {}, 'GET');
+    policies = d.policies || [];
+    document.getElementById('policyTable').innerHTML = '<thead><tr><th>策略</th><th>采集范围</th><th>留存周期</th><th>脱敏级别</th><th>可访问角色</th><th>知情同意</th><th>操作</th></tr></thead><tbody>'
+        + policies.map(p => '<tr><td><b>' + esc(p.policy_name) + '</b><div style="font-size:11px;color:#94a3b8">' + esc(p.policy_key) + '</div></td>'
+            + '<td>' + esc(p.capture_scope) + '</td><td>' + p.retention_days + ' 天</td><td>' + esc(p.mask_level)
+            + '</td><td>' + esc(p.access_role) + '</td><td>' + esc(p.consent_text) + '</td>'
+            + '<td><button class="btn btn-secondary btn-sm" onclick="editPolicy(\'' + p.policy_key + '\')">调整</button> '
+            + '<button class="btn btn-secondary btn-sm" onclick="logAccess(\'' + p.policy_key + '\')">访问留痕</button></td></tr>').join('')
+        + '</tbody>';
+}
+function editPolicy(key) {
+    const p = policies.find(x => x.policy_key === key);
+    if (!p) return;
+    showModal('<div class="modal-header"><h3>调整合规策略：' + esc(p.policy_name) + '</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="policyForm"><div class="modal-body">'
+        + '<div class="form-group"><label>采集范围</label><textarea class="textarea" name="captureScope">' + esc(p.capture_scope) + '</textarea></div>'
+        + '<div class="form-row"><div class="form-group"><label>留存周期(天，0=不留存)</label><input class="input" name="retentionDays" type="number" value="' + p.retention_days + '"></div>'
+        + '<div class="form-group"><label>脱敏级别</label><select class="input" name="maskLevel">'
+        + ['不脱敏','部分脱敏','全脱敏'].map(v => '<option' + (p.mask_level === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>'
+        + '<div class="form-group"><label>知情同意文本</label><textarea class="textarea" name="consentText">' + esc(p.consent_text) + '</textarea></div>'
+        + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
+        + '<button class="btn btn-primary" type="submit">保存策略</button></div></form>');
+    document.getElementById('policyForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target); const body = { policyKey: key };
+        f.forEach((v, k) => body[k] = v);
+        await api('/api/admin/compliance', body);
+        hideModal(); toast('合规策略已更新'); loadPolicies();
+    };
+}
+async function logAccess(key) {
+    await api('/api/admin/compliance', { action: 'accessLog', policyKey: key });
+    toast('访问已记入合规审计日志'); loadPolicies();
+}
+(async function () {
+    await initPage('全链路审计与隐私合规', 'audit', 1);
+    const exams = await api('/api/admin/exams', {}, 'GET');
+    document.getElementById('examSel').innerHTML = exams.map(e =>
+        '<option value="' + e.id + '">' + esc(e.exam_name) + '</option>').join('');
+    await loadPolicies();
+    await loadCandidates();
+})();
+</script>
+</body>
+</html>

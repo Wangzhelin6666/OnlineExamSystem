@@ -20,6 +20,28 @@ public class Exam {
     private Integer shuffleQuestions;
     private Integer showAnswer;
     private String examDesc;
+    private Integer shuffleOptions;
+    private Integer watermark;
+    private Integer staggerSeconds;
+    private Integer maxSamePaper;
+    private Integer riskMode;
+    private Integer asyncGrade;
+    private Integer siteId;
+
+    public Integer getShuffleOptions() { return shuffleOptions; }
+    public void setShuffleOptions(Integer shuffleOptions) { this.shuffleOptions = shuffleOptions; }
+    public Integer getWatermark() { return watermark; }
+    public void setWatermark(Integer watermark) { this.watermark = watermark; }
+    public Integer getStaggerSeconds() { return staggerSeconds; }
+    public void setStaggerSeconds(Integer staggerSeconds) { this.staggerSeconds = staggerSeconds; }
+    public Integer getMaxSamePaper() { return maxSamePaper; }
+    public void setMaxSamePaper(Integer maxSamePaper) { this.maxSamePaper = maxSamePaper; }
+    public Integer getRiskMode() { return riskMode; }
+    public void setRiskMode(Integer riskMode) { this.riskMode = riskMode; }
+    public Integer getAsyncGrade() { return asyncGrade; }
+    public void setAsyncGrade(Integer asyncGrade) { this.asyncGrade = asyncGrade; }
+    public Integer getSiteId() { return siteId; }
+    public void setSiteId(Integer siteId) { this.siteId = siteId; }
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }

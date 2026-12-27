@@ -18,6 +18,7 @@ docs/report/*_完整.html
 docs/figures/src/test.*
 tests/.tmp/
 tests/.tmp_crud/
+tests/.tmp_v3/
 tests/*.jar
 
 # 操作系统

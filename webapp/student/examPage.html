@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>在线答题 - 在线考试系统</title>
     <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .exam-offline-banner{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+        .exam-watermark{position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;opacity:.13}
+        .exam-watermark span{position:absolute;font-size:14px;color:#1e293b;transform:rotate(-28deg);white-space:nowrap;font-weight:600}
+        .exam-frozen{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+        .exam-resume-bar{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;border-radius:8px;padding:9px 14px;margin-bottom:12px;font-size:13px}
+    </style>
 </head>
 <body class="exam-body">
 <div id="examRoot">
@@ -12,6 +19,7 @@
 </div>
 <script src="../js/common.js"></script>
 <script src="../js/examTimer.js"></script>
+<script src="../js/examOfflineStore.js"></script>
 <script>
 const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
 const TYPE_GROUPS = [
@@ -19,12 +27,19 @@ const TYPE_GROUPS = [
     { type: 4, label: '简答题' }, { type: 5, label: '填空题' }, { type: 6, label: '编程题' }
 ];
 let examId = Number(new URLSearchParams(location.search).get('examId') || 0);
-let exam = null, questions = [], answers = {};
-let currentIndex = 0, timerHandle = null, submitting = false, saving = false, retryTimer = null;
+let exam = null, questions = [], answers = {}, resumeInfo = null;
+let currentIndex = 0, timerHandle = null, submitting = false, flushing = false, retryTimer = null;
 let autoSaveInterval = null, violationCount = 0, lastViolationAt = {};
-const dirty = new Set(), marked = new Set();
+let deviceId = '', serverSeq = 0, frozen = false, profile = null, flushTimer = null, pendingCount = 0;
+let heartbeatTimer = null, watermarkTimer = null;
+const marked = new Set();
 
 function esc2(s) { return esc(s); }
+
+/** 选择题展示值映射到试题原始选项字母（支持选项乱序且保持判分一致） */
+function canonical(q, displayLetter) {
+    return (q && q.optionMap && q.optionMap[displayLetter]) || displayLetter;
+}
 
 function getAnswer(q) {
     const type = q.questionType;
@@ -33,7 +48,7 @@ function getAnswer(q) {
         return el ? el.value.trim() : (answers[q.id] || '');
     }
     const nodes = document.querySelectorAll('[name="q_' + q.id + '"]:checked');
-    return Array.from(nodes).map(n => n.value).sort().join('');
+    return Array.from(nodes).map(n => canonical(q, n.value)).sort().join('');
 }
 
 function setSaveStatus(text, cls) {
@@ -47,6 +62,7 @@ function buildSidebar() {
     let html = '<div class="side-title">倒计时</div>'
         + '<div class="countdown-banner">倒计时：<span id="timer">--:--:--</span></div>'
         + '<div id="saveStatus" class="exam-save-line">尚未修改答案</div>'
+        + '<div id="offlineStatus" class="exam-save-line"></div>'
         + '<div id="antiCheatTip" class="anti-cheat-bar" style="display:none"></div>'
         + '<div class="nav-groups">';
     TYPE_GROUPS.forEach(function (g) {
@@ -69,7 +85,7 @@ function buildSidebar() {
         + '<span class="legend-chip"><span class="legend-dot" style="background:#f59e0b"></span>标记</span>'
         + '</div>'
         + '<div class="side-actions">'
-        + '<button type="button" class="btn btn-secondary btn-sm" id="saveBtn">立即保存</button>'
+        + '<button type="button" class="btn btn-secondary btn-sm" id="saveBtn">立即同步</button>'
         + '<button type="button" class="btn btn-primary btn-sm" id="sideSubmitBtn">交卷</button>'
         + '</div>';
     document.getElementById('examSide').innerHTML = html;
@@ -102,19 +118,19 @@ function renderCurrent() {
             ? [['A', q.optionA || '正确'], ['B', q.optionB || '错误']]
             : [['A', q.optionA], ['B', q.optionB], ['C', q.optionC], ['D', q.optionD]];
         body = '<div class="exam-q-options">' + opts.map(o =>
-            '<label class="exam-q-option"><input type="radio" name="q_' + q.id + '" value="' + o[0] + '"'
-            + (val === o[0] ? ' checked' : '') + '><span>' + o[0] + '. ' + esc2(o[1] || '') + '</span></label>'
+            '<label class="exam-q-option"><input type="radio" name="q_' + q.id + '" value="' + canonical(q, o[0]) + '"'
+            + (val === canonical(q, o[0]) ? ' checked' : '') + '><span>' + o[0] + '. ' + esc2(o[1] || '') + '</span></label>'
         ).join('') + '</div>';
     } else if (q.questionType === 2) {
         const selected = val.replace(/[^ABCD]/gi, '').toUpperCase().split('');
         body = '<div class="exam-q-options">' + [['A', q.optionA], ['B', q.optionB], ['C', q.optionC], ['D', q.optionD]].map(o =>
-            '<label class="exam-q-option"><input type="checkbox" name="q_' + q.id + '" value="' + o[0] + '"'
-            + (selected.indexOf(o[0]) >= 0 ? ' checked' : '') + '><span>' + o[0] + '. ' + esc2(o[1] || '') + '</span></label>'
+            '<label class="exam-q-option"><input type="checkbox" name="q_' + q.id + '" value="' + canonical(q, o[0]) + '"'
+            + (selected.indexOf(canonical(q, o[0])) >= 0 ? ' checked' : '') + '><span>' + o[0] + '. ' + esc2(o[1] || '') + '</span></label>'
         ).join('') + '</div>';
     } else if (q.questionType === 6) {
         body = '<textarea class="code-input" name="q_' + q.id
             + '" placeholder="请在此编写程序代码...">' + esc2(val) + '</textarea>'
-            + '<div style="font-size:12px;color:#64748b;margin-top:6px">编程题由教师按参考答案要点人工批阅，代码会自动保存。</div>';
+            + '<div style="font-size:12px;color:#64748b;margin-top:6px">编程题由教师按参考答案要点人工批阅，代码会先写入本地再自动同步。</div>';
     } else {
         body = '<textarea class="textarea exam-q-textarea" name="q_' + q.id
             + '" placeholder="' + (q.questionType === 5 ? '请填写填空答案（多个空用逗号分隔）' : '请输入简答题答案') + '">'
@@ -143,48 +159,72 @@ function bindFormEvents() {
     function handle(e) {
         const name = e.target.name || '';
         if (name.indexOf('q_') !== 0) return;
+        if (frozen) { toast('考点已启动答卷冻结，暂不能作答', 'error'); return; }
         const qid = Number(name.substring(2));
         const q = questions.find(x => x.id === qid);
         if (!q) return;
         answers[qid] = getAnswer(q);
-        dirty.add(qid);
+        // 先本地持久化事件流，保证断网、刷新、换设备均可恢复
+        pendingCount++;
+        ExamOffline.appendEvent(examId, qid, answers[qid]).then(function () {
+            scheduleFlush();
+            setSaveStatus('已本地留存，正在同步...');
+        });
         renderNav();
     }
     form.addEventListener('change', handle);
     form.addEventListener('input', handle);
 }
 
+function scheduleFlush() {
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = setTimeout(function () { flushAnswers(); }, 900);
+}
+
+async function flushAnswers() {
+    if (submitting || flushing) return;
+    flushing = true;
+    try {
+        const r = await ExamOffline.flush(examId, CTX);
+        pendingCount = r.pending || 0;
+        if (r.pending > 0) {
+            setSaveStatus('离线待同步 ' + r.pending + ' 条，恢复网络后自动续传', 'error');
+        } else {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            setSaveStatus('已同步至服务端 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), 'saved');
+        }
+        if (r.conflicts) {
+            Object.keys(r.conflicts).forEach(function (qid) {
+                const c = r.conflicts[qid];
+                if (c.serverAnswer !== undefined && c.serverAnswer !== answers[qid]) {
+                    answers[qid] = c.serverAnswer;
+                    renderCurrent();
+                }
+            });
+        }
+    } catch (e) {
+        const pending = await ExamOffline.pendingEvents(examId);
+        setSaveStatus('网络异常，本地已留存 ' + pending.length + ' 条，将自动重试', 'error');
+    } finally {
+        flushing = false;
+    }
+}
+
 function goTo(index) {
     if (submitting || index < 0 || index >= questions.length || index === currentIndex) return;
-    saveDirty();
+    flushAnswers();
     currentIndex = index;
     renderCurrent();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function saveDirty() {
-    if (submitting || saving || dirty.size === 0) return;
-    saving = true;
-    const ids = Array.from(dirty);
-    dirty.clear();
-    setSaveStatus('正在保存...');
-    let failed = [];
-    for (const qid of ids) {
-        const q = questions.find(x => x.id === qid);
-        if (!q) continue;
-        try {
-            await api('/api/student/saveAnswer', { examId: examId, questionId: qid, answer: answers[qid] || '' });
-        } catch (e) { failed.push(qid); }
-    }
-    failed.forEach(id => dirty.add(id));
-    saving = false;
-    if (failed.length) {
-        setSaveStatus('保存失败，将自动重试', 'error');
-    } else {
-        const d = new Date();
-        const pad = n => String(n).padStart(2, '0');
-        setSaveStatus('已自动保存 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), 'saved');
-    }
+function answerParams() {
+    const params = new URLSearchParams();
+    params.append('examId', examId);
+    params.append('deviceId', deviceId);
+    questions.forEach(q => params.append('q_' + q.id, answers[q.id] || ''));
+    return params;
 }
 
 async function submitExam(auto) {
@@ -192,11 +232,14 @@ async function submitExam(auto) {
     submitting = true;
     if (timerHandle) timerHandle.stop();
     clearInterval(autoSaveInterval);
+    clearInterval(heartbeatTimer);
     if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
-    setSaveStatus('正在交卷...');
-    const params = new URLSearchParams();
-    params.append('examId', examId);
-    questions.forEach(q => params.append('q_' + q.id, answers[q.id] || ''));
+    setSaveStatus('正在同步本地作答并交卷...');
+    try {
+        // 交卷前尽最大努力同步本地事件流；即使失败，交卷请求仍携带全量答案
+        await Promise.race([flushAnswers(), new Promise(r => setTimeout(r, 3000))]);
+    } catch (ignored) {}
+    const params = answerParams();
     try {
         const resp = await fetch(CTX + '/submitExam', {
             method: 'POST', credentials: 'same-origin',
@@ -208,33 +251,24 @@ async function submitExam(auto) {
             throw new Error('登录已过期');
         }
         let res;
-        try {
-            res = await resp.json();
-        } catch (e) {
+        try { res = await resp.json(); } catch (e) {
             const err = new Error('服务器返回异常（HTTP ' + resp.status + '），请刷新页面重试');
-            err.noRetry = true;
-            throw err;
+            err.noRetry = true; throw err;
         }
         if (!res.ok) {
             const err = new Error(res.msg || '交卷失败');
-            if (resp.status === 403 || resp.status === 404) err.noRetry = true;
+            if (resp.status === 403 || resp.status === 404 || resp.status === 423) err.noRetry = true;
             throw err;
         }
+        await ExamOffline.clearExam(examId);
         location.href = CTX + '/student/result.html?examId=' + examId + '&submitted=1';
     } catch (e) {
         submitting = false;
         toast(e.message, 'error');
         setSaveStatus(e.noRetry ? '交卷未完成：' + e.message
-            : (auto ? '自动交卷失败，将在 60 秒后重试' : '交卷失败，请检查网络后重试'), 'error');
+            : (auto ? '自动交卷失败，将在 60 秒后重试' : '交卷失败，本地答案已保留，请检查网络后重试'), 'error');
         if (!e.noRetry && !retryTimer) retryTimer = setInterval(function () { submitExam(true); }, 60000);
     }
-}
-
-function answerParams() {
-    const params = new URLSearchParams();
-    params.append('examId', examId);
-    questions.forEach(q => params.append('q_' + q.id, answers[q.id] || ''));
-    return params;
 }
 
 async function recordViolation(type, detail) {
@@ -259,23 +293,28 @@ async function recordViolation(type, detail) {
                 tip.style.display = 'flex';
                 tip.className = 'anti-cheat-bar' + (violationCount >= (res.data.maxViolations || 3) - 1 ? ' danger' : '');
                 tip.innerHTML = '<span>⚠ 违规记录：<b>' + violationCount + ' / ' + res.data.maxViolations
-                    + '</b> · ' + esc(res.data.message || '') + '</span>';
+                    + '</b> · ' + esc(res.data.message || '') + '（最终认定由人工复核）</span>';
             }
             if (res.data.autoSubmitted) {
                 submitting = true;
                 if (timerHandle) timerHandle.stop();
                 clearInterval(autoSaveInterval);
+                clearInterval(heartbeatTimer);
+                await ExamOffline.clearExam(examId);
                 toast(res.data.message || '违规次数超限，已自动交卷', 'error');
                 location.href = CTX + '/student/result.html?examId=' + examId + '&submitted=1';
             }
         }
-    } catch (e) { /* 网络异常不影响答题 */ }
+    } catch (e) { /* 网络异常不影响本地答题 */ }
 }
 
 function bindAntiCheat() {
     if (!exam || exam.antiCheat !== 1) return;
     document.addEventListener('visibilitychange', function () {
-        if (document.hidden) recordViolation('BLUR', '切换标签页或最小化窗口');
+        if (document.hidden) {
+            recordViolation('BLUR', '切换标签页或最小化窗口');
+            flushAnswers();
+        }
     });
     window.addEventListener('blur', function () { recordViolation('BLUR', '窗口失去焦点'); });
     document.addEventListener('contextmenu', function (e) {
@@ -296,35 +335,132 @@ function bindAntiCheat() {
     });
 }
 
+function bindHeartbeat() {
+    const interval = (exam.heartbeatIntervalSec || 15) * 1000;
+    heartbeatTimer = setInterval(async function () {
+        if (submitting) return;
+        const body = new URLSearchParams();
+        body.append('examId', examId);
+        body.append('deviceId', deviceId);
+        try {
+            const r = await fetch(CTX + '/api/student/heartbeat', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: body.toString()
+            });
+            const res = await r.json();
+            if (res.ok && res.data) {
+                const risk = res.data.risk || {};
+                if (risk.level >= 2) {
+                    const tip = document.getElementById('antiCheatTip');
+                    if (tip && !tip.textContent.includes('风险预警')) {
+                        tip.style.display = 'flex';
+                        tip.className = 'anti-cheat-bar danger';
+                        tip.innerHTML = '<span>⚠ 服务端风险预警：' + esc(risk.levelName)
+                            + '（心跳/设备交叉校验，需人工复核，不直接认定作弊）</span>';
+                    }
+                }
+                if (res.data.frozen && !frozen) {
+                    frozen = true;
+                    showFrozenNotice();
+                }
+            }
+        } catch (e) { /* 心跳失败由服务端下次检测心跳缺口 */ }
+        flushAnswers();
+    }, interval);
+}
+
+function showFrozenNotice() {
+    const box = document.getElementById('examFrozenBar');
+    if (box) box.innerHTML = '<div class="exam-frozen">🛑 考务指挥中心已启动答卷冻结应急措施，当前页面已锁定提交，请听从考点现场安排。</div>';
+    document.querySelectorAll('#examForm input,#examForm textarea,#saveBtn,#sideSubmitBtn,#submitBtn')
+        .forEach(function (el) { el.disabled = true; });
+}
+
+function bindWatermark() {
+    if (!exam || exam.watermark !== 1) return;
+    const who = (profile && (profile.realName || profile.username)) || '考生';
+    const uid = profile ? profile.id : 0;
+    const token = deviceId.slice(-6).toUpperCase();
+    let el = document.getElementById('examWatermark');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'examWatermark';
+        el.className = 'exam-watermark';
+        document.body.appendChild(el);
+    }
+    function paint() {
+        const stamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        const text = who + ' · ' + uid + ' · ' + token + ' · ' + stamp + '　';
+        let html = '';
+        for (let row = 0; row < 8; row++) {
+            html += '<span style="top:' + (row * 14 + 4) + '%;left:-10%">' + text.repeat(6) + '</span>';
+        }
+        el.innerHTML = html;
+    }
+    paint();
+    watermarkTimer = setInterval(paint, 30000);
+}
+
 function bindActions() {
     document.getElementById('prevBtn').addEventListener('click', function () { goTo(currentIndex - 1); });
     document.getElementById('nextBtn').addEventListener('click', function () { goTo(currentIndex + 1); });
-    document.getElementById('saveBtn').addEventListener('click', saveDirty);
+    document.getElementById('saveBtn').addEventListener('click', flushAnswers);
     document.getElementById('sideSubmitBtn').addEventListener('click', askSubmit);
     document.getElementById('submitBtn').addEventListener('click', askSubmit);
 }
 
 async function askSubmit() {
     if (submitting) return;
+    if (frozen) { toast('答卷已冻结，请等待考务指令', 'error'); return; }
     if (!await confirmBox('确认交卷吗？交卷后不可再修改答案（除非允许重考）。')) return;
     submitExam(false);
 }
 
 (async function () {
-    const profile = await initPage('在线答题', '', 3);
+    profile = await initPage('在线答题', '', 3);
     if (!profile) return;
+    deviceId = ExamOffline.getDeviceId();
+    ExamOffline.registerSW(CTX);
     try {
-        const data = await api('/api/student/exam', { examId: examId }, 'GET');
+        const data = await api('/api/student/exam', { examId: examId, deviceId: deviceId }, 'GET');
         exam = data.exam;
         questions = data.questions;
+        resumeInfo = data.resume || {};
+        serverSeq = Number(resumeInfo.serverSeq || 0);
+        ExamOffline.setSeqFloor(examId, serverSeq);
+        frozen = !!exam.frozen;
         const saved = data.savedAnswers || {};
+        const meta = data.answerMeta || {};
         questions.forEach(q => { answers[q.id] = saved[q.id] || ''; });
+
+        // 合并浏览器本地事件流与服务端最新版本（按 seq 取新）
+        const local = await ExamOffline.localState(examId);
+        let restored = 0;
+        Object.keys(local.answers).forEach(function (qid) {
+            const localSeq = local.maxSeq;
+            const remoteSeq = Number((meta[qid] && meta[qid].seq) || 0);
+            if (localSeq > remoteSeq && local.answers[qid] !== answers[qid]) {
+                answers[qid] = local.answers[qid];
+                restored++;
+            }
+        });
+        const pending = await ExamOffline.pendingEvents(examId);
+        pendingCount = pending.length;
+
         document.getElementById('examRoot').innerHTML =
-            '<div class="exam-shell">'
+            '<div id="examFrozenBar"></div>'
+            + '<div class="exam-shell">'
             + '<aside class="exam-side" id="examSide"></aside>'
             + '<main class="exam-main">'
             + '<h1 class="exam-main-title">' + esc(exam.examName) + '</h1>'
-            + '<div class="exam-main-sub">' + esc(exam.paperName) + ' · 总分 ' + exam.totalScore + ' 分 · 限时 ' + exam.timeLimit + ' 分钟</div>'
+            + '<div class="exam-main-sub">' + esc(exam.paperName) + ' · 总分 ' + exam.totalScore
+            + ' 分 · 限时 ' + exam.timeLimit + ' 分钟'
+            + (resumeInfo.siteName ? ' · ' + esc(resumeInfo.siteName) + '（第 ' + resumeInfo.batchNo + ' 批）' : '')
+            + '</div>'
+            + (restored > 0 || pending.length > 0
+                ? '<div class="exam-resume-bar">↻ 断点续考：已从浏览器本地恢复 ' + restored
+                + ' 条作答，待同步事件 ' + pending.length + ' 条（服务端最新序号 ' + serverSeq + '）</div>' : '')
             + (exam.examDesc ? '<div class="anti-cheat-bar"><span>📋 ' + esc(exam.examDesc) + '</span></div>' : '')
             + '<div class="exam-question-box" id="questionBox"></div>'
             + '<div class="exam-q-footer">'
@@ -337,6 +473,7 @@ async function askSubmit() {
             + '</div></div>'
             + '</main></div>';
         buildSidebar();
+        if (frozen) showFrozenNotice();
         if (!questions.length) {
             document.getElementById('questionBox').innerHTML =
                 '<div class="alert alert-warning" style="margin:16px 0">本试卷暂无题目，请联系教师核实组卷内容。'
@@ -344,18 +481,28 @@ async function askSubmit() {
             document.getElementById('nextBtn').disabled = true;
             document.getElementById('prevBtn').disabled = true;
             document.getElementById('submitBtn').disabled = true;
-            submitting = true; // 阻止计时器回调触发自动交卷
+            submitting = true;
             setTimeout(function () { location.href = CTX + '/student/examList.html'; }, 5000);
             return;
         }
         renderCurrent();
         bindActions();
         bindAntiCheat();
+        bindHeartbeat();
+        bindWatermark();
         timerHandle = startTimer(exam.remainingSeconds, function () {
             toast('考试时间到，系统自动交卷', 'error');
             submitExam(true);
         }, Date.now() + Number(exam.remainingSeconds) * 1000);
-        autoSaveInterval = setInterval(saveDirty, 12000);
+        autoSaveInterval = setInterval(flushAnswers, 8000);
+        if (pending.length > 0) flushAnswers();
+        window.addEventListener('online', function () {
+            setSaveStatus('网络已恢复，正在续传本地事件...');
+            flushAnswers();
+        });
+        window.addEventListener('offline', function () {
+            setSaveStatus('网络已断开，答案继续写入本地', 'error');
+        });
         window.addEventListener('beforeunload', function (e) {
             if (submitting) return;
             if (exam.antiCheat === 1) {
@@ -363,7 +510,7 @@ async function askSubmit() {
                 p.append('type', 'LEAVE'); p.append('detail', '关闭或刷新答题页面');
                 if (navigator.sendBeacon) navigator.sendBeacon(CTX + '/api/student/violation', p);
             }
-            if (dirty.size > 0) { e.preventDefault(); e.returnValue = ''; }
+            if (pendingCount > 0) { e.preventDefault(); e.returnValue = ''; }
         });
     } catch (e) {
         document.getElementById('examRoot').innerHTML = '<div class="content"><div class="alert alert-danger">'

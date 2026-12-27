@@ -8,21 +8,27 @@ import com.exam.entity.PaperQuestion;
 import com.exam.entity.StudentAnswer;
 import com.exam.entity.StudentScore;
 import com.exam.entity.User;
+import com.exam.util.AdmissionService;
+import com.exam.util.ExamCache;
+import com.exam.util.LogUtil;
 
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * 进入考试答题页：
  * /examPage?examId=X 跳转静态答题页；
- * /api/student/exam?examId=X 返回考试信息、题目（不含答案）、剩余秒数与已保存答案。
+ * /api/student/exam?examId=X 返回考试信息、题目（不含答案）、错峰准入、断点续考元数据。
+ * 热点试卷数据优先命中多级缓存，开考高峰减少数据库读取。
  */
 @WebServlet({"/examPage", "/api/student/exam"})
 public class ExamPageServlet extends BaseServlet {
@@ -45,6 +51,13 @@ public class ExamPageServlet extends BaseServlet {
         if (status == 0) { fail(resp, "考试尚未开始，请耐心等待", 403); return; }
         if (status == 2) { fail(resp, "考试已结束，无法进入", 403); return; }
 
+        // 考前资格核验与错峰准入（支持总部—区域—考点分批开考）
+        AdmissionService.AdmissionResult admission = AdmissionService.check(exam, student);
+        if (!admission.allowed) {
+            fail(resp, admission.message, admission.code);
+            return;
+        }
+
         StudentScore score = scoreDao.findScore(examId, student.getId());
         boolean submitted = score != null && score.getSubmitStatus() != null && score.getSubmitStatus() == 1;
         if (submitted && (exam.getAllowRetry() == null || exam.getAllowRetry() == 0)) {
@@ -52,7 +65,6 @@ public class ExamPageServlet extends BaseServlet {
             return;
         }
 
-        // 服务端记录首次进入答题时间，作为倒计时与超时校验依据
         scoreDao.ensureStartAnswerTime(examId, student.getId());
         score = scoreDao.findScore(examId, student.getId());
         Date startAnswer = score != null && score.getStartAnswerTime() != null
@@ -63,6 +75,26 @@ public class ExamPageServlet extends BaseServlet {
         if (deadline.after(exam.getEndTime())) deadline = exam.getEndTime();
         long remainingSeconds = Math.max(0, (deadline.getTime() - System.currentTimeMillis()) / 1000);
         if (remainingSeconds <= 0) { fail(resp, "答题时间已到，无法进入", 403); return; }
+
+        String deviceId = param(req, "deviceId", "");
+        String deviceFp = AdmissionService.deviceFingerprint(req, deviceId);
+        String ip = LogUtil.clientIp(req);
+        boolean firstDevice = score == null || score.getFirstDeviceFp() == null
+                || score.getFirstDeviceFp().isEmpty();
+        if (!firstDevice && !score.getFirstDeviceFp().equals(deviceFp)) {
+            AdmissionService.audit(examId, student.getId(), "DEVICE_SWITCH", "SERVER",
+                    2, "MANUAL_REVIEW", deviceFp, ip, "检测到作答设备变化，需人工复核（不直接判作弊）");
+        } else if (firstDevice) {
+            try (java.sql.Connection conn = com.exam.util.DBUtil.getConn();
+                 java.sql.PreparedStatement ps = conn.prepareStatement(
+                         "UPDATE student_exam_score SET first_device_fp=?,device_id=? WHERE exam_id=? AND student_id=?")) {
+                ps.setString(1, deviceFp);
+                ps.setString(2, deviceId);
+                ps.setInt(3, examId);
+                ps.setInt(4, student.getId());
+                ps.executeUpdate();
+            } catch (Exception ignored) {}
+        }
 
         Map<String, Object> examInfo = new LinkedHashMap<>();
         examInfo.put("id", exam.getId());
@@ -80,26 +112,57 @@ public class ExamPageServlet extends BaseServlet {
         examInfo.put("antiCheat", exam.getAntiCheat() == null ? 1 : exam.getAntiCheat());
         examInfo.put("maxViolations", exam.getMaxViolations() == null ? 3 : exam.getMaxViolations());
         examInfo.put("shuffleQuestions", exam.getShuffleQuestions() == null ? 0 : exam.getShuffleQuestions());
+        examInfo.put("shuffleOptions", exam.getShuffleOptions() == null ? 0 : exam.getShuffleOptions());
+        examInfo.put("watermark", exam.getWatermark() == null ? 1 : exam.getWatermark());
+        examInfo.put("staggerSeconds", exam.getStaggerSeconds() == null ? 0 : exam.getStaggerSeconds());
+        examInfo.put("riskMode", exam.getRiskMode() == null ? 1 : exam.getRiskMode());
         examInfo.put("showAnswer", exam.getShowAnswer() == null ? 1 : exam.getShowAnswer());
         examInfo.put("examDesc", exam.getExamDesc());
+        examInfo.put("heartbeatIntervalSec", 15);
+        examInfo.put("frozen", AdmissionService.isExamFrozen(examId));
 
-        // 题目列表严禁返回参考答案
+        // 题目列表严禁返回参考答案；热点试卷命中多级缓存
+        @SuppressWarnings("unchecked")
+        List<PaperQuestion> pqList = ExamCache.getInstance().get("paper:questions:" + exam.getPaperId());
+        if (pqList == null) {
+            pqList = paperDao.findQuestionsByPaperId(exam.getPaperId());
+            ExamCache.getInstance().put("paper:questions:" + exam.getPaperId(), pqList, 300_000L);
+        }
         List<Map<String, Object>> questions = new ArrayList<>();
-        List<PaperQuestion> pqList = paperDao.findQuestionsByPaperId(exam.getPaperId());
         for (PaperQuestion pq : pqList) {
             if (pq.getQuestion() == null) continue;
             Map<String, Object> q = new LinkedHashMap<>();
-            q.put("id", pq.getQuestion().getId());
+            int qid = pq.getQuestion().getId();
+            q.put("id", qid);
             q.put("sort", pq.getSort());
             q.put("score", pq.getScore());
             q.put("title", pq.getQuestion().getTitle());
             q.put("questionType", pq.getQuestion().getQuestionType());
-            q.put("optionA", pq.getQuestion().getOptionA());
-            q.put("optionB", pq.getQuestion().getOptionB());
-            q.put("optionC", pq.getQuestion().getOptionC());
-            q.put("optionD", pq.getQuestion().getOptionD());
             q.put("difficulty", pq.getQuestion().getDifficulty());
             q.put("chapter", pq.getQuestion().getChapter());
+
+            String[] letters = {"A", "B", "C", "D"};
+            String[] texts = {pq.getQuestion().getOptionA(), pq.getQuestion().getOptionB(),
+                    pq.getQuestion().getOptionC(), pq.getQuestion().getOptionD()};
+            int type = pq.getQuestion().getQuestionType() == null ? 1 : pq.getQuestion().getQuestionType();
+            boolean shuffleOpt = exam.getShuffleOptions() != null && exam.getShuffleOptions() == 1
+                    && (type == 1 || type == 2);
+            Map<String, String> optionMap = new LinkedHashMap<>();
+            if (shuffleOpt) {
+                List<Integer> order = new ArrayList<>();
+                for (int i = 0; i < 4; i++) order.add(i);
+                Collections.shuffle(order, new Random(examId * 7919L + student.getId() * 104729L + qid * 31L));
+                for (int i = 0; i < 4; i++) {
+                    q.put("option" + letters[i], texts[order.get(i)]);
+                    optionMap.put(letters[i], letters[order.get(i)]);
+                }
+            } else {
+                for (int i = 0; i < 4; i++) {
+                    q.put("option" + letters[i], texts[i]);
+                    optionMap.put(letters[i], letters[i]);
+                }
+            }
+            q.put("optionMap", optionMap);
             questions.add(q);
         }
         if (exam.getShuffleQuestions() != null && exam.getShuffleQuestions() == 1) {
@@ -108,16 +171,38 @@ public class ExamPageServlet extends BaseServlet {
         }
 
         Map<String, Object> saved = new LinkedHashMap<>();
+        Map<String, Object> answerMeta = new LinkedHashMap<>();
+        long maxSeq = 0;
         for (StudentAnswer a : scoreDao.findAnswers(examId, student.getId())) {
-            if (a.getStudentAnswer() != null) {
-                saved.put(String.valueOf(a.getQuestionId()), a.getStudentAnswer());
-            }
+            if (a.getStudentAnswer() != null) saved.put(String.valueOf(a.getQuestionId()), a.getStudentAnswer());
+            Map<String, Object> meta = new LinkedHashMap<>();
+            long seq = a.getAnswerSeq() == null ? 0 : a.getAnswerSeq();
+            if (seq > maxSeq) maxSeq = seq;
+            meta.put("seq", seq);
+            meta.put("deviceId", a.getDeviceId());
+            answerMeta.put(String.valueOf(a.getQuestionId()), meta);
         }
+
+        Map<String, Object> resume = new LinkedHashMap<>();
+        resume.put("serverSeq", maxSeq);
+        resume.put("firstDeviceFp", score == null ? null : score.getFirstDeviceFp());
+        resume.put("deviceFp", deviceFp);
+        resume.put("risk", AdmissionService.risk(examId, student.getId()));
+        resume.put("candidate", admission.candidate);
+        resume.put("admitAt", new Date(admission.admitAt));
+        resume.put("siteName", admission.candidate == null ? "" : admission.candidate.get("siteName"));
+        resume.put("batchNo", admission.candidate == null ? 1 : admission.candidate.get("batchNo"));
+
+        AdmissionService.audit(examId, student.getId(), "ADMIT", "SERVER", 0, "LOG",
+                deviceFp, ip, "准入通过，考点批次 " + resume.get("batchNo")
+                        + "，服务端已保存事件序号 " + maxSeq + "，设备指纹 " + deviceFp);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("exam", examInfo);
         data.put("questions", questions);
         data.put("savedAnswers", saved);
+        data.put("answerMeta", answerMeta);
+        data.put("resume", resume);
         ok(resp, data);
     }
 }

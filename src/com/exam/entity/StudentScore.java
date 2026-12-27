@@ -14,6 +14,19 @@ public class StudentScore {
     private Date startAnswerTime;
     private Integer violationCount;
     private Integer autoSubmitted;
+    private String deviceId;
+    private String firstDeviceFp;
+    private Integer riskScore;
+    private Integer riskLevel;
+
+    public String getDeviceId() { return deviceId; }
+    public void setDeviceId(String deviceId) { this.deviceId = deviceId; }
+    public String getFirstDeviceFp() { return firstDeviceFp; }
+    public void setFirstDeviceFp(String firstDeviceFp) { this.firstDeviceFp = firstDeviceFp; }
+    public Integer getRiskScore() { return riskScore; }
+    public void setRiskScore(Integer riskScore) { this.riskScore = riskScore; }
+    public Integer getRiskLevel() { return riskLevel; }
+    public void setRiskLevel(Integer riskLevel) { this.riskLevel = riskLevel; }
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }

@@ -86,6 +86,8 @@ public final class ExamSubmitService {
                 ans.setStudentId(studentId);
                 ans.setQuestionId(q.getId());
                 ans.setStudentAnswer(stuAnswer);
+                // 交卷为最终权威版本，使用毫秒级序号确保覆盖任何在途的旧自动保存事件
+                ans.setAnswerSeq(System.currentTimeMillis());
 
                 if (type == 4 || type == 6) {
                     // 简答题与编程题由教师批阅
@@ -120,7 +122,15 @@ public final class ExamSubmitService {
             if (req != null && operator != null) {
                 LogUtil.record(req, operator, autoSubmitted ? "自动交卷" : (force ? "强制交卷" : "提交试卷"),
                         "考试：" + exam.getExamName() + "，客观题得分：" + objectiveTotal);
+                String fp = com.exam.util.AdmissionService.deviceFingerprint(req, req.getParameter("deviceId"));
+                com.exam.util.AdmissionService.audit(examId, studentId, "SUBMIT", "SERVER", 0, "LOG",
+                        fp, LogUtil.clientIp(req), "交卷完成，客观题得分 " + objectiveTotal
+                                + "，待批阅主观题 " + pendingSubjective + " 道");
             }
+            // 考后非实时链路异步化：判分通知、成绩同步不阻塞交卷主事务
+            com.exam.util.AsyncTaskEngine.getInstance().enqueue("GRADE_NOTIFY", examId, studentId,
+                    "{\"totalScore\":" + objectiveTotal + ",\"auto\":" + autoSubmitted + "}",
+                    "GRADE:" + examId + ":" + studentId + ":" + System.currentTimeMillis());
 
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("examId", examId);

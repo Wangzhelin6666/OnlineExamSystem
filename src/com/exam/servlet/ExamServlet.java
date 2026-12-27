@@ -97,8 +97,13 @@ public class ExamServlet extends BaseServlet {
         String rawAction = req.getParameter("action");
         if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
 
+        if (com.exam.util.RuntimeConfig.isOn("exam_freeze")) {
+            fail(resp, "考试期间已冻结高风险变更，暂不允许发布/修改/删除考试", 423); return;
+        }
         if ("delete".equals(action)) {
             if (examDao.delete(id, teacher.getId())) {
+                com.exam.util.ExamCache.getInstance().invalidate("exam:meta:" + id);
+                com.exam.util.ExamCache.getInstance().invalidate("paper:questions:" + id);
                 LogUtil.record(req, teacher, "删除考试", "考试编号：" + id);
                 ok(resp, "删除成功", null);
             } else {
@@ -146,6 +151,10 @@ public class ExamServlet extends BaseServlet {
         }
         boolean success = "update".equals(action) ? examDao.update(e) : examDao.add(e);
         if (success) {
+            if (id > 0) {
+                com.exam.util.ExamCache.getInstance().invalidate("exam:meta:" + id);
+                com.exam.util.ExamCache.getInstance().invalidate("paper:questions:" + e.getPaperId());
+            }
             LogUtil.record(req, teacher, "考试管理", action + "考试：" + e.getExamName());
             ok(resp, "保存成功", null);
         } else {

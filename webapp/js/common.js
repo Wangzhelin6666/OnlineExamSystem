@@ -97,11 +97,14 @@
             { key: 'home', icon: '⌂', label: '首页 / 仪表盘', href: '/admin/home.html' },
             { section: '考试与监控' },
             { key: 'monitor', icon: '◉', label: '考试监控', href: '/admin/monitor.html' },
+            { key: 'command', icon: '◎', label: '指挥巡考中心', href: '/admin/command.html' },
             { section: '系统管理' },
             { key: 'class', icon: '▤', label: '班级管理', href: '/admin/classList.html' },
             { key: 'user', icon: '◈', label: '用户管理', href: '/admin/userList.html' },
             { key: 'subject', icon: '❖', label: '科目管理', href: '/admin/subjectList.html' },
             { key: 'dispute', icon: '⚖', label: '异议处理', href: '/admin/dispute.html' },
+            { key: 'audit', icon: '▣', label: '全链路审计与合规', href: '/admin/audit.html' },
+            { key: 'observability', icon: '◔', label: '运维与演练中心', href: '/admin/observability.html' },
             { key: 'notice', icon: '⚑', label: '公告管理', href: '/admin/noticeList.html' },
             { key: 'log', icon: '◷', label: '操作日志', href: '/admin/logList.html' }
         ],
@@ -113,11 +116,13 @@
             { key: 'paper', icon: '▣', label: '试卷管理', href: '/teacher/paperList.html' },
             { section: '考试管理' },
             { key: 'exam', icon: '◷', label: '考试管理', href: '/teacher/examList.html' },
+            { key: 'candidates', icon: '☑', label: '考前资格与核验', href: '/teacher/candidates.html' },
             { key: 'monitor', icon: '◉', label: '考试监控', href: '/teacher/monitor.html' },
             { section: '阅卷与成绩' },
             { key: 'mark', icon: '✓', label: '阅卷管理', href: '/teacher/mark.html' },
             { key: 'score', icon: '▦', label: '成绩管理', href: '/teacher/scoreStat.html' },
             { key: 'analysis', icon: '◔', label: '考试分析', href: '/teacher/analysis.html' },
+            { key: 'knowledgeGraph', icon: '✧', label: '知识图谱与评价', href: '/teacher/knowledgeGraph.html' },
             { key: 'dispute', icon: '⚖', label: '异议处理', href: '/teacher/dispute.html' }
         ],
         3: [

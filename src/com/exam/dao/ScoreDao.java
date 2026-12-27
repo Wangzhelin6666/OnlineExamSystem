@@ -32,10 +32,12 @@ public class ScoreDao {
     }
 
     public boolean saveAnswer(Connection conn, StudentAnswer a) throws Exception {
-        String sql = "INSERT INTO student_exam_answer(exam_id,student_id,question_id,student_answer,is_right,score_got,submit_time) "
-                + "VALUES(?,?,?,?,?,?,NOW()) "
-                + "ON DUPLICATE KEY UPDATE student_answer=VALUES(student_answer),"
-                + "is_right=VALUES(is_right),score_got=VALUES(score_got),submit_time=NOW()";
+        String sql = "INSERT INTO student_exam_answer(exam_id,student_id,question_id,student_answer,is_right,score_got,submit_time,answer_seq,device_id) "
+                + "VALUES(?,?,?,?,?,?,NOW(),?,?) "
+                + "ON DUPLICATE KEY UPDATE student_answer=IF(VALUES(answer_seq)>=answer_seq,VALUES(student_answer),student_answer),"
+                + "is_right=VALUES(is_right),score_got=VALUES(score_got),submit_time=NOW(),"
+                + "answer_seq=GREATEST(answer_seq,VALUES(answer_seq)),"
+                + "device_id=IF(VALUES(answer_seq)>=answer_seq,VALUES(device_id),device_id)";
         PreparedStatement pst = conn.prepareStatement(sql);
         try {
             pst.setInt(1, a.getExamId());
@@ -46,6 +48,8 @@ public class ScoreDao {
             else pst.setInt(5, a.getIsRight());
             if (a.getScoreGot() == null) pst.setNull(6, java.sql.Types.DECIMAL);
             else pst.setBigDecimal(6, a.getScoreGot());
+            pst.setLong(7, a.getAnswerSeq() == null ? 0L : a.getAnswerSeq());
+            pst.setString(8, a.getDeviceId());
             return pst.executeUpdate() > 0;
         } finally {
             DBUtil.closeQuietly(pst);
@@ -198,6 +202,10 @@ public class ScoreDao {
                     a.setScoreGot(rs.getObject("score_got") == null ? null : rs.getBigDecimal("score_got"));
                     a.setSubmitTime(rs.getTimestamp("submit_time"));
                     a.setPaperScore(rs.getBigDecimal("paper_score"));
+                    try {
+                        a.setAnswerSeq(rs.getObject("answer_seq") == null ? 0L : rs.getLong("answer_seq"));
+                        a.setDeviceId(rs.getString("device_id"));
+                    } catch (Exception ignored) {}
 
                     Question q = new Question();
                     q.setId(rs.getInt("question_id"));

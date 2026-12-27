@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考前资格与核验 - 在线考试系统</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+<header class="topbar" id="topbar"></header>
+<main class="content">
+<div class="filter-bar">
+    <select class="input" id="examSel" onchange="load()" style="max-width:320px"></select>
+    <button class="btn btn-primary btn-sm" onclick="buildEligibility()">生成资格名单与错峰批次</button>
+    <button class="btn btn-secondary btn-sm" onclick="load()">刷新</button>
+</div>
+<div class="alert alert-info">考前闭环：资格校验、分批次错峰入场、实名/人脸/环境核验。未核验或不在名单中的考生将被服务端拒绝入场；核验不通过仅阻断入场，不直接判 cheating。</div>
+<div class="kpi-grid" id="kpis"></div>
+<div class="card"><div class="card-header"><h3>考生资格与核验明细</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="candTable"></table></div></div></div>
+</main></div></div>
+<script src="../js/common.js"></script>
+<script>
+let data = null;
+const VERIFY = ['未核验','实名通过','人脸通过','环境通过','人工复核通过'];
+async function load() {
+    const examId = document.getElementById('examSel').value;
+    if (!examId) return;
+    data = await api('/api/teacher/candidates', { examId: examId }, 'GET');
+    const s = data.summary;
+    document.getElementById('kpis').innerHTML = [
+        ['资格考生', s.total, '按考点与错峰批次分配'],
+        ['已完成核验', s.verified, '实名/人脸/环境'],
+        ['错峰批次', s.batches, '步进 ' + s.staggerSeconds + ' 秒'],
+        ['已交卷', s.submitted, '实时同步'],
+        ['高风险预警', s.highRisk, '需人工复核']
+    ].map(([l, v, t]) => '<div class="kpi-card"><div class="stat-label">' + l + '</div><div class="stat-value">'
+        + v + '</div><div class="hint-box" style="padding:4px 0;border:0;font-size:12px">' + t + '</div></div>').join('');
+    window.__sites = data.sites || [];
+    document.getElementById('candTable').innerHTML = '<thead><tr><th>考生</th><th>班级</th><th>考点</th><th>批次/错峰</th><th>资格</th><th>考前核验</th><th>风险</th><th>操作</th></tr></thead><tbody>'
+        + (data.list || []).map(c => '<tr><td><b>' + esc(c.realName) + '</b><div style="font-size:11px;color:#94a3b8">' + esc(c.username) + '</div></td>'
+            + '<td>' + esc(c.className || '-') + '</td><td>' + esc(c.siteName || '-') + '</td>'
+            + '<td>第 ' + c.batchNo + ' 批 / +' + c.admitOffsetSec + 's</td>'
+            + '<td>' + (c.eligible ? '<span class="badge badge-success">通过</span>' : '<span class="badge badge-danger">取消</span>') + '</td>'
+            + '<td>' + esc(VERIFY[c.verifyStatus] || '未知') + (c.verifyMethod ? '<div style="font-size:11px;color:#94a3b8">' + esc(c.verifyMethod) + '</div>' : '') + '</td>'
+            + '<td><span class="badge ' + (c.riskLevel >= 2 ? 'badge-warning' : 'badge-muted') + '">' + c.riskScore + '</span></td>'
+            + '<td><button class="btn btn-secondary btn-sm" onclick="editCandidate(' + c.studentId + ')">核验/分配</button> '
+            + '<button class="btn btn-secondary btn-sm" onclick="toggleEligible(' + c.studentId + ',' + (c.eligible ? 0 : 1) + ')">'
+            + (c.eligible ? '取消资格' : '恢复资格') + '</button></td></tr>').join('') + '</tbody>';
+}
+async function buildEligibility() {
+    await api('/api/teacher/candidates', { action: 'build', examId: document.getElementById('examSel').value });
+    toast('资格名单与错峰批次已生成，试卷预热任务已入队'); load();
+}
+async function toggleEligible(studentId, eligible) {
+    await api('/api/teacher/candidates', {
+        action: 'eligible', examId: document.getElementById('examSel').value,
+        studentId: studentId, eligible: eligible
+    });
+    toast('资格状态已更新'); load();
+}
+function editCandidate(studentId) {
+    const c = data.list.find(x => x.studentId === studentId);
+    if (!c) return;
+    const sites = window.__sites || [];
+    showModal('<div class="modal-header"><h3>考前核验与考点分配：' + esc(c.realName) + '</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="candForm"><div class="modal-body">'
+        + '<div class="form-row"><div class="form-group"><label>核验状态</label><select class="input" name="verifyStatus">'
+        + VERIFY.map((v, i) => '<option value="' + i + '"' + (i === c.verifyStatus ? ' selected' : '') + '>' + v + '</option>').join('')
+        + '</select></div><div class="form-group"><label>核验方式</label><select class="input" name="verifyMethod">'
+        + ['AUTO_REALNAME','ID_CARD','FACE_AND_ENV','MANUAL_REVIEW'].map(v =>
+            '<option' + (c.verifyMethod === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>'
+        + '<div class="form-row"><div class="form-group"><label>分配考点</label><select class="input" name="siteId">'
+        + '<option value="0">不指定</option>' + sites.map(s => '<option value="' + s.id + '"' + (s.id === c.siteId ? ' selected' : '') + '>'
+            + esc(s.site_name) + '</option>').join('') + '</select></div>'
+        + '<div class="form-group"><label>错峰批次(1-20)</label><input class="input" name="batchNo" type="number" min="1" max="20" value="' + c.batchNo + '"></div></div>'
+        + '<div class="form-group"><label>错峰延迟(秒)</label><input class="input" name="admitOffsetSec" type="number" min="0" value="' + c.admitOffsetSec + '"></div>'
+        + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
+        + '<button class="btn btn-primary" type="submit">保存</button></div></form>');
+    document.getElementById('candForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = new FormData(e.target); const body = {
+            action: 'batch', examId: data.examId, studentId: studentId
+        };
+        f.forEach((v, k) => body[k] = v);
+        await api('/api/teacher/candidate/verify', body);
+        await api('/api/teacher/candidate/verify', {
+            action: 'verify', examId: data.examId, studentId: studentId,
+            verifyStatus: body.verifyStatus, verifyMethod: body.verifyMethod
+        });
+        hideModal(); toast('核验与分配已保存'); load();
+    };
+}
+(async function () {
+    await initPage('考前资格与核验', 'candidates', 2);
+    const exams = await api('/api/teacher/exams', {}, 'GET');
+    document.getElementById('examSel').innerHTML = exams.map(e =>
+        '<option value="' + e.id + '">' + esc(e.exam_name) + '</option>').join('');
+    await load();
+})();
+</script>
+</body>
+</html>

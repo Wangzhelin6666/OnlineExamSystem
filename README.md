@@ -1,7 +1,9 @@
-# 基于 Java 的在线考试系统（OnlineExamSystem v2）
+# 基于 Java 的在线考试系统（OnlineExamSystem v3 · 面向超大规模场景的架构设计与模拟）
 
 B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + 原生 HTML/CSS/JavaScript（零前端框架依赖）。
-实现管理员、教师、学生三类角色的用户与班级管理、科目管理、六题型题库、智能组卷、考试发布、考试监控与防作弊、在线答题、客观题自动判分、主观题批阅、学情分析、错题本、成绩争议、仪表盘可视化、公告与操作日志。
+在 v2 全功能（三角色管理、六题型题库、智能组卷、考试监控、防作弊、自动判分、主观批阅、学情分析、错题本、成绩争议、图表+数据+文字可视化报告）基础上，按「超大型、跨校区/跨省、高利害考试」创新点升级：答题本地事件流与 Service Worker 断点续考、服务端可信留痕与风险分级、前后端错峰准入、持久化异步削峰队列、热点多级缓存、总部—区域—考点多级考务指挥、隐私合规、知识图谱/平行卷/CAT 模拟与全链路可观测演练。
+
+> **定位声明**：课程设计定位为「面向超大型场景的架构设计与模拟」，不声称已完成十万级生产实测；详见 [docs/07_超大规模架构设计与模拟方案.md](docs/07_超大规模架构设计与模拟方案.md)。
 
 ## 一、快速开始
 
@@ -26,29 +28,32 @@ B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + 原生 HTML/CSS/Jav
 
 ```
 OnlineExamSystem/
-├── src/com/exam/              54 个 Java 源文件，编译产出 62 个 class
-│   ├── entity/     10 个实体类（User、ClassInfo、Question、Paper、PaperQuestion、Exam、
-│   │               StudentAnswer、StudentScore、Subject、ExamDispute 等）
-│   ├── util/       DBUtil、ConnectionPool、PasswordUtil、JsonUtil、LogUtil、
-│   │               Trie、SmartPaperUtil、XlsxWriter
-│   ├── service/    ExamSubmitService（统一交卷判分服务）
+├── src/com/exam/              70+ 个 Java 源文件，编译产出 86 个 class
+│   ├── entity/     实体类（含 v3 答题序号、设备指纹、风险与考试安全字段）
+│   ├── util/       DBUtil、ConnectionPool、ExamCache、AsyncTaskEngine、Observability、
+│   │               RuntimeConfig、AdmissionService、ArchiveService、JsonParser、
+│   │               PasswordUtil、JsonUtil、LogUtil、Trie、SmartPaperUtil、XlsxWriter 等
+│   ├── service/    ExamSubmitService（统一交卷判分）、AnswerEventService（事件流幂等防乱序）
 │   ├── dao/        9 个数据访问类（含 AnalyticsDao 聚合分析）
-│   ├── filter/     AuthFilter（会话 + 角色 + 账号实时状态校验）、GzipFilter（JSON 压缩）
-│   └── servlet/    BaseServlet + 25 个业务 Servlet
+│   ├── filter/     AuthFilter、GzipFilter、CacheHeaderFilter（静态缓存与答题 no-store）
+│   ├── listener/   ExamStartupListener（节点注册、异步 worker 启动、指标巡检）
+│   └── servlet/    BaseServlet + 35 个业务 Servlet
 ├── webapp/
-│   ├── login.html、css/style.css、js/common.js、js/examTimer.js
-│   ├── js/charts.js、js/dashboard.js、js/monitor.js、js/dispute.js
-│   ├── admin/      8 个页面（首页仪表盘、班级、用户、科目、公告、日志、监控、异议）
-│   ├── teacher/    11 个页面（首页仪表盘、题库、智能组卷、试卷、考试、监控、分析、阅卷、成绩、异议）
-│   ├── student/    7 个页面（首页仪表盘、考试列表、答题页、成绩页、错题本、争议）
+│   ├── login.html、sw.js（Service Worker 离线队列）、css/style.css
+│   ├── js/common.js、examTimer.js、examOfflineStore.js（IndexedDB 事件流）、
+│   │   charts.js、dashboard.js、monitor.js、dispute.js
+│   ├── admin/      11 个页面（含指挥巡考中心、运维与演练中心、全链路审计与合规）
+│   ├── teacher/    13 个页面（含考前资格与核验、知识图谱与智能评价）
+│   ├── student/    7 个页面（答题页集成 IndexedDB + SW + 水印 + 心跳 + 断点续考）
 │   └── WEB-INF/    web.xml、classes/db.properties、lib/mysql-connector-java-8.0.30.jar
-├── database/exam_system.sql   建库建表 + v2 增量 + 演示数据脚本（13 张表）
-├── database/upgrade_v2.sql    面向已有 v1 数据库的幂等升级脚本
+├── database/exam_system.sql   建库建表 + v2/v3 增量 + 演示数据脚本（27 张表）
+├── database/upgrade_v2.sql / upgrade_v3.sql   幂等升级脚本
 ├── lib/           javax.servlet-api-4.0.1.jar（仅编译期依赖）
 ├── dist/          OnlineExamSystem.war（可直接部署）
-├── tests/smoke_test.sh        72 项接口冒烟测试
-├── tests/full_crud_test.sh    231 项三角色全功能 CRUD 端到端测试（自动清理测试数据）
-└── docs/          课程设计交付文档与设计图
+├── tests/smoke_test.sh            72 项接口冒烟测试
+├── tests/full_crud_test.sh        231 项三角色全功能 CRUD 端到端测试
+├── tests/v3_architecture_test.sh  62 项超大规模架构能力测试
+└── docs/          课程设计交付文档与设计图（含 07 超大规模架构设计与模拟方案）
 ```
 
 分层约定：`servlet`（控制层）→ `service`/`dao`（业务与数据访问层）→ `entity`（实体/数据传输），`util` 与 `filter` 为横切支撑；
@@ -61,7 +66,7 @@ OnlineExamSystem/
 3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
 4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
 5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
-6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端，自动清理测试数据）。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（62 项，自动清理测试数据）。
 
 详细步骤见 [docs/03_部署文档.md](docs/03_部署文档.md)。
 
@@ -80,6 +85,17 @@ OnlineExamSystem/
 | 科目管理 | 管理员 | 科目编码、名称、状态维护，供题库/试卷/考试关联 |
 | 统一交卷服务 | 系统 | 正常交卷、超时自动交卷、违规自动交卷、教师强制交卷共用 `ExamSubmitService` 事务判分 |
 
+## 四·五、v3 超大规模架构能力（面向超大型场景的架构设计与模拟）
+
+| 方向 | 已落地能力 | 入口 / 文件 |
+| --- | --- | --- |
+| 答题不丢与断点续考 | IndexedDB 事件流 + Service Worker 离线重放 + 服务端幂等/防乱序 `seq` + 换设备恢复 | `sw.js`、`js/examOfflineStore.js`、`AnswerEventServlet`、`exam_answer_event` |
+| 高并发与削峰 | 无状态节点心跳、存活探针、热点预热缓存、持久化异步队列、错峰批次准入 | `ExamStartupListener`、`HealthServlet`、`ExamCache`、`AsyncTaskEngine`、`exam_candidate` |
+| 公平与安全 | 考前资格/人脸环境核验、服务端心跳与设备指纹、动态水印、题序与选项乱序、风险分级（人工终审）、隐私合规策略 | `AdmissionService`、`CandidateServlet`、`admin/audit.html`、`exam_audit_event` |
+| 多级考务 | 总部—区域—考点、指挥巡考、离线应急包、延时/备用考场/答卷冻结 | `admin/command.html`、`CommandServlet` |
+| 数据与智能评价 | 知识图谱、难度 P/区分度 D 质量回写、平行卷 A/B/C、CAT 模拟、辅助阅卷建议、数据中台报告 | `teacher/knowledgeGraph.html`、`KnowledgeGraphServlet`、`MarkServlet`、`/api/admin/dataHub/report` |
+| 运维可观测 | 监控告警、模拟压测演练、灰度与考试隔离、历史答卷冷归档 | `admin/observability.html`、`ObservabilityServlet` |
+
 ## 五、交付文档清单
 
 | 文档 | 内容 |
@@ -90,6 +106,7 @@ OnlineExamSystem/
 | `docs/04_测试用例与测试记录.md` | 正常/异常/边界用例、72 项冒烟 + 231 项全功能 CRUD 断言、执行记录与自评 |
 | `docs/05_需求追踪矩阵.md` | 需求文档条款、评分表考核项 → 实现与文档落点 |
 | `docs/06_项目分工与进度.md` | 选题论证、角色分工、协作规则、进度安排 |
+| `docs/07_超大规模架构设计与模拟方案.md` | 超大型考试创新点逐项落地对照、核心链路、生产演进映射、压测思路与报告引用表述 |
 | `docs/figures/` | 架构图、E-R 图、类图、业务流程图、数据流图、用例图、界面原型图 |
 | `docs/report/` | 按课程设计报告模板生成的报告正文与图件 |
 

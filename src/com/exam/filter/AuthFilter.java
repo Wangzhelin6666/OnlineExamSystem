@@ -36,8 +36,8 @@ public class AuthFilter implements Filter {
         String context = request.getContextPath();
         String path = request.getRequestURI().substring(context.length());
 
-        // 登录与退出入口无需登录校验
-        if ("/login".equals(path) || "/logout".equals(path)) {
+        // 登录、退出与容器存活/就绪探针无需登录校验（供弹性扩缩容与滚动重启使用）
+        if ("/login".equals(path) || "/logout".equals(path) || "/api/common/health".equals(path)) {
             chain.doFilter(req, resp);
             return;
         }

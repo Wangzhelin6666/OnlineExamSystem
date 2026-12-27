@@ -59,6 +59,14 @@ public class ViolationServlet extends BaseServlet {
                     ps.setInt(2, student.getId());
                     ps.executeUpdate();
                 }
+                // 服务端可信留痕：结合服务端会话、IP 与设备指纹交叉验证，而非仅信前端 JS
+                int riskLevel = "DEVTOOLS".equals(type) ? 3
+                        : ("COPY".equals(type) || "PASTE".equals(type) || "CTX".equals(type)) ? 2 : 1;
+                String fp = com.exam.util.AdmissionService.deviceFingerprint(req, req.getParameter("deviceId"));
+                com.exam.util.AdmissionService.audit(examId, student.getId(), "VIOLATION", "CLIENT",
+                        riskLevel, riskLevel >= 3 ? "MANUAL_REVIEW" : "REMIND",
+                        fp, com.exam.util.LogUtil.clientIp(req),
+                        "客户端上报违规 " + type + "：" + detail + "（最终认定需人工复核）");
             } catch (Exception e) {
                 e.printStackTrace();
                 fail(resp, "记录违规失败", 500); return;

@@ -15,6 +15,13 @@ public class StudentAnswer {
     private Date submitTime;
     private Question question;
     private BigDecimal paperScore;
+    private Long answerSeq;
+    private String deviceId;
+
+    public Long getAnswerSeq() { return answerSeq; }
+    public void setAnswerSeq(Long answerSeq) { this.answerSeq = answerSeq; }
+    public String getDeviceId() { return deviceId; }
+    public void setDeviceId(String deviceId) { this.deviceId = deviceId; }
 
     public BigDecimal getPaperScore() { return paperScore; }
     public void setPaperScore(BigDecimal paperScore) { this.paperScore = paperScore; }
