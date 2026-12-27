@@ -165,3 +165,23 @@ UPDATE `exam` SET `subject_id`=COALESCE(`subject_id`,1) WHERE `subject_id` IS NU
 
 INSERT INTO `sys_log` (`user_id`, `username`, `operation`, `content`, `ip`, `create_time`)
 VALUES (1, 'admin', '系统升级', '执行 v2 升级：新增科目、防作弊监控、成绩争议、智能组卷与性能索引', '127.0.0.1', NOW());
+
+-- 班级名称唯一约束（防止重复建班；先清理可能的重复名称，再幂等创建索引）
+DELETE c1 FROM `class` c1 JOIN `class` c2 ON c1.class_name=c2.class_name AND c1.id > c2.id;
+UPDATE `user` u JOIN (SELECT MIN(id) AS keep_id, class_name FROM `class` GROUP BY class_name) k
+       ON u.class_id IN (SELECT id FROM `class` WHERE class_name=k.class_name)
+SET u.class_id = k.keep_id WHERE u.class_id <> k.keep_id;
+DELETE c FROM `class` c LEFT JOIN (SELECT MIN(id) AS keep_id FROM `class` GROUP BY class_name) k
+       ON c.id=k.keep_id WHERE k.keep_id IS NULL;
+DROP PROCEDURE IF EXISTS sp_add_class_name_unique;
+DELIMITER $$
+CREATE PROCEDURE sp_add_class_name_unique()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                   WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='class' AND INDEX_NAME='uk_class_name') THEN
+        ALTER TABLE `class` ADD UNIQUE KEY `uk_class_name` (`class_name`);
+    END IF;
+END$$
+DELIMITER ;
+CALL sp_add_class_name_unique();
+DROP PROCEDURE IF EXISTS sp_add_class_name_unique;

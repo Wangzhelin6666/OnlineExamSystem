@@ -43,6 +43,11 @@ public class ClassManageServlet extends BaseServlet {
         if (action == null || action.isEmpty()) { doGet(req, resp); return; }
         if ("add".equals(action) || "update".equals(action)) {
             if (className == null || className.isEmpty()) { fail(resp, "班级名称不能为空"); return; }
+            for (ClassInfo exist : dao.findAll()) {
+                if (className.equals(exist.getClassName()) && exist.getId() != id) {
+                    fail(resp, "班级名称已存在，请勿重复添加"); return;
+                }
+            }
             ClassInfo c = new ClassInfo();
             c.setId(id);
             c.setClassName(className);

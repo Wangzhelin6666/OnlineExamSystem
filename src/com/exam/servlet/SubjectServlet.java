@@ -52,7 +52,10 @@ public class SubjectServlet extends BaseServlet {
         String name = param(req, "subjectName");
         String rawAction = req.getParameter("action");
         if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
-        if (name == null || name.isEmpty()) { fail(resp, "科目名称不能为空"); return; }
+        // 删除操作只需科目编号，不应校验科目名称
+        if (!"delete".equals(action) && (name == null || name.isEmpty())) {
+            fail(resp, "科目名称不能为空"); return;
+        }
         int teacherId = intParam(req, "teacherId", 0);
         String code = param(req, "code");
         String desc = param(req, "description");
@@ -86,6 +89,8 @@ public class SubjectServlet extends BaseServlet {
             } finally { DBUtil.close(conn, null, null); }
             LogUtil.record(req, user, "科目管理", action + "科目：" + name);
             ok(resp, "保存成功", null);
+        } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+            fail(resp, "科目名称已存在或该科目已被试题/考试引用，无法保存或删除");
         } catch (Exception e) {
             e.printStackTrace();
             fail(resp, "操作失败：" + e.getMessage(), 500);

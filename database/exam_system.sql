@@ -19,7 +19,8 @@ CREATE TABLE `class` (
     `id`          INT PRIMARY KEY AUTO_INCREMENT COMMENT '班级编号',
     `class_name`  VARCHAR(50)  NOT NULL COMMENT '班级名称',
     `remark`      VARCHAR(200) DEFAULT NULL COMMENT '备注',
-    `create_time` DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
+    `create_time` DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY `uk_class_name` (`class_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='班级表';
 
 -- 2. 用户表（1=管理员，2=教师，3=学生；0=禁用，1=正常）
