@@ -61,14 +61,20 @@
                 + (e.status === 1 ? '<span class="tag tag-green">进行中</span>' : e.status === 0 ? '<span class="tag tag-blue">未开始</span>' : '<span class="tag tag-gray">已结束</span>')
                 + '</td><td>' + esc(e.submitted) + '</td><td>' + fmt(e.start_time) + '</td></tr>').join('')
             + '</tbody></table></div></div>'
-            + '<div class="card"><div class="card-header"><h3>待办事项 / 系统公告</h3></div><div class="card-body">'
+            + '<div class="card"><div class="card-header"><h3>待办事项 / 系统公告</h3>'
+            + '<a href="' + CTX + (role === 1 ? '/admin/noticeList.html' : '/common/notice.html') + '">查看全部</a></div><div class="card-body">'
             + '<ul class="todo-list">' + (d.todos || []).map(t =>
                 '<li><a href="' + CTX + t.href + '">' + esc(t.label) + '</a><span class="todo-count' + (Number(t.count) ? '' : ' zero') + '">' + esc(t.count) + '</span></li>'
             ).join('') + '</ul>'
             + '<div style="border-top:1px solid var(--border);margin:12px 0"></div>'
-            + '<ul class="notice-list">' + (notices || []).slice(0, 3).map(n =>
-                '<li><div class="notice-title">' + esc(n.title) + '</div><div class="notice-meta">'
-                + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + '</div></li>').join('')
+            + '<ul class="notice-list">' + ((notices || []).length
+                ? (notices || []).slice(0, 3).map(n =>
+                    '<li style="cursor:pointer" onclick="showNoticeDetail(' + n.id + ')">'
+                    + '<div class="notice-title">' + esc(n.title) + '</div>'
+                    + '<div class="notice-meta">' + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + ' · 点击查看全文</div>'
+                    + '<div class="notice-content">' + esc(String(n.content || '').replace(/\s+/g, ' ').slice(0, 80))
+                    + (String(n.content || '').length > 80 ? '…' : '') + '</div></li>').join('')
+                : '<li class="notice-meta">暂无已发布公告</li>')
             + '</ul></div></div></div>';
         root.innerHTML = html;
 

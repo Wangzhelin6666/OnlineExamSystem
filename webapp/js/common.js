@@ -125,7 +125,8 @@
             { key: 'analysis', icon: '◔', label: '考试分析', href: '/teacher/analysis.html' },
             { key: 'dispute', icon: '⚖', label: '异议处理', href: '/teacher/dispute.html' },
             { section: '题库工程与评价' },
-            { key: 'knowledgeGraph', icon: '✧', label: '知识图谱与评价', href: '/teacher/knowledgeGraph.html' }
+            { key: 'knowledgeGraph', icon: '✧', label: '知识图谱与评价', href: '/teacher/knowledgeGraph.html' },
+            { key: 'notice', icon: '⚑', label: '系统公告', href: '/common/notice.html' }
         ],
         3: [
             { key: 'home', icon: '⌂', label: '首页', href: '/student/home.html' },
@@ -133,7 +134,8 @@
             { key: 'examList', icon: '▤', label: '考试列表', href: '/student/examList.html' },
             { key: 'mistakes', icon: '⚑', label: '错题本', href: '/student/mistakes.html' },
             { key: 'result', icon: '▦', label: '成绩查询', href: '/student/result.html' },
-            { key: 'dispute', icon: '⚖', label: '成绩争议', href: '/student/dispute.html' }
+            { key: 'dispute', icon: '⚖', label: '成绩争议', href: '/student/dispute.html' },
+            { key: 'notice', icon: '◈', label: '系统公告', href: '/common/notice.html' }
         ]
     };
     const ROLE_NAMES = { 1: '系统管理员', 2: '教师', 3: '学生' };
@@ -208,6 +210,31 @@
         };
     }
 
+    /** 弹窗展示公告完整正文（管理员、教师、学生通用） */
+    async function showNoticeDetail(id, fallback) {
+        let n = fallback || null;
+        if (!n && id) {
+            try {
+                n = await api('/api/common/notices?action=detail&id=' + encodeURIComponent(id));
+            } catch (e) { toast(e.message, 'error'); return; }
+        }
+        if (!n) { toast('公告不存在或已下线', 'error'); return; }
+        const listHref = (currentProfile && currentProfile.role === 1)
+            ? CTX + '/admin/noticeList.html' : CTX + '/common/notice.html?id=' + n.id;
+        showModal(
+            '<div class="modal-header"><h3>' + esc(n.title) + '</h3>'
+            + '<button class="modal-close" onclick="hideModal()">&times;</button></div>'
+            + '<div class="modal-body">'
+            + '<div class="notice-meta" style="margin-bottom:14px">发布人：' + esc(n.authorName || '系统')
+            + ' · 发布时间：' + fmt(n.createTime)
+            + (n.status === 0 ? ' · <span class="badge badge-muted">已下线</span>' : '') + '</div>'
+            + '<div class="notice-content" style="font-size:14px;line-height:1.9">' + esc(n.content) + '</div>'
+            + '</div>'
+            + '<div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="hideModal()">关闭</button>'
+            + '<a class="btn btn-primary" href="' + listHref + '">查看全部公告</a></div>',
+            true);
+    }
+
     async function initPage(title, activeKey, expectedRole) {
         try {
             currentProfile = await api('/api/common/profile');
@@ -261,6 +288,7 @@
     global.hideModal = hideModal;
     global.confirmBox = confirmBox;
     global.openPasswordModal = openPasswordModal;
+    global.showNoticeDetail = showNoticeDetail;
     global.ROLE_NAMES = ROLE_NAMES;
     global.TYPE_NAMES = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
     global.typeName = function (t) { return TYPE_NAMES[t] || '未知题型'; };

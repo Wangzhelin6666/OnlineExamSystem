@@ -45,6 +45,7 @@ OnlineExamSystem/
 │   ├── admin/      11 个页面（含指挥巡考中心、运维与演练中心、全链路审计与合规）
 │   ├── teacher/    13 个页面（含考前资格与核验、知识图谱与智能评价）
 │   ├── student/    7 个页面（答题页集成 IndexedDB + SW + 水印 + 心跳 + 断点续考）
+│   ├── common/     notice.html（三角色通用系统公告阅读页，展示完整正文）
 │   └── WEB-INF/    web.xml、classes/db.properties、lib/mysql-connector-java-8.0.30.jar
 ├── database/exam_system.sql   建库建表 + v2/v3/v3.1 增量 + 演示数据脚本（30 张表）
 ├── database/upgrade_v2.sql / upgrade_v3.sql / upgrade_v3_1.sql   幂等升级脚本
@@ -54,6 +55,7 @@ OnlineExamSystem/
 ├── tests/full_crud_test.sh        231 项三角色全功能 CRUD 端到端测试
 ├── tests/v3_architecture_test.sh  63 项超大规模架构能力测试
 ├── tests/v3_1_capture_test.sh     38 项屏幕共享与不定时抓拍端到端测试
+├── tests/notice_visibility_test.sh  38 项系统公告三角色可见性测试
 └── docs/          课程设计交付文档与设计图（含 07 超大规模架构设计与模拟方案）
 ```
 
@@ -67,7 +69,7 @@ OnlineExamSystem/
 3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
 4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
 5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
-6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（63 项）；v3.1 屏幕共享与抓拍验收：`bash tests/v3_1_capture_test.sh`（38 项，均自动清理测试数据）。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（63 项）；v3.1 屏幕共享与抓拍验收：`bash tests/v3_1_capture_test.sh`（38 项）；系统公告三角色可见性验收：`bash tests/notice_visibility_test.sh`（38 项，均自动清理测试数据）。
 
 已有库升级顺序：`upgrade_v2.sql` → `upgrade_v3.sql` → `upgrade_v3_1.sql`（均幂等，可重复执行）。
 
@@ -77,7 +79,8 @@ OnlineExamSystem/
 
 | 模块 | 角色 | 功能说明 |
 | --- | --- | --- |
-| 可视化仪表盘 | 全部 | KPI 卡片、SVG 环形/柱状/折线/雷达图、近 7 天趋势、待办、最近考试、公告、连接池状态 |
+| 可视化仪表盘 | 全部 | KPI 卡片、SVG 环形/柱状/折线/雷达图、近 7 天趋势、待办、最近考试、公告摘要与全文弹窗、连接池状态 |
+| 系统公告 | 管理员发布；学生/教师/管理员均可查看 | 管理员发布/编辑/下线/查看全文；三角色侧栏「系统公告」页按标题或内容检索、左右分栏阅读完整正文；仪表盘点击公告直接弹出全文；下线公告仅管理员可见 |
 | 六题型与题库增强 | 教师 | 单选/多选/判断/简答/填空/编程；知识点与解析、科目/难度/章节筛选、Trie 前缀联想检索、批量导入 |
 | 智能组卷 | 教师 | 按题型配额、难度比例与知识点覆盖权重自动抽题，输出适配度评分并落库 |
 | 考试监控 | 教师/管理员 | 实时在线人数、交卷进度、违规明细、15 秒自动刷新、教师强制交卷；屏幕共享实时预览、不定时截图抓拍、抓拍留痕复核 |

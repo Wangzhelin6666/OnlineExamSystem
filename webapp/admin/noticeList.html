@@ -12,7 +12,7 @@
         <header class="topbar" id="topbar"></header>
         <main class="content">
             <div class="card">
-                <div class="card-header"><h3>系统公告</h3><button class="btn btn-primary" onclick="openForm()">+ 发布公告</button></div>
+                <div class="card-header"><h3>系统公告 <span style="font-size:12px;color:#64748b;font-weight:400">· 发布后学生、教师、管理员均可查看正文</span></h3><button class="btn btn-primary" onclick="openForm()">+ 发布公告</button></div>
                 <div class="card-body table-wrap">
                     <table class="table">
                         <thead><tr><th>编号</th><th>标题</th><th>内容</th><th>发布人</th><th>发布时间</th><th>状态</th><th class="text-right">操作</th></tr></thead>
@@ -29,11 +29,12 @@ let list = [];
 async function load() {
     list = await api('/api/admin/notices');
     document.getElementById('tbody').innerHTML = list.length ? list.map(n =>
-        '<tr><td>' + n.id + '</td><td><b>' + esc(n.title) + '</b></td>'
+        '<tr><td>' + n.id + '</td><td><a href="javascript:void(0)" onclick="showNoticeDetail(' + n.id + ', list.find(x => x.id === ' + n.id + '))"><b>' + esc(n.title) + '</b></a></td>'
         + '<td><span class="cell-ellipsis">' + esc(n.content) + '</span></td>'
         + '<td>' + esc(n.authorName || '-') + '</td><td>' + fmt(n.createTime) + '</td>'
         + '<td>' + (n.status === 1 ? '<span class="badge badge-success">发布中</span>' : '<span class="badge badge-muted">已下线</span>') + '</td>'
         + '<td class="text-right"><div class="btn-group">'
+        + '<button class="btn btn-secondary btn-sm" onclick="showNoticeDetail(' + n.id + ', list.find(x => x.id === ' + n.id + '))">查看全文</button>'
         + '<button class="btn btn-secondary btn-sm" onclick="openForm(' + n.id + ')">编辑</button>'
         + '<button class="btn btn-danger btn-sm" onclick="del(' + n.id + ')">删除</button></div></td></tr>'
     ).join('') : '<tr><td colspan="7" class="empty">暂无公告</td></tr>';

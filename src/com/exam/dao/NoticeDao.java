@@ -44,6 +44,32 @@ public class NoticeDao {
         return list;
     }
 
+    /** 查询单条公告；非管理员仅可查看已发布公告 */
+    public Map<String, Object> findById(int id, boolean onlyPublished) {
+        String sql = "SELECT n.*,u.real_name AS author_name FROM notice n "
+                + "LEFT JOIN user u ON n.author_id=u.id "
+                + "WHERE n.id=?" + (onlyPublished ? " AND n.status=1" : "");
+        try (Connection conn = DBUtil.getConn();
+             PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, id);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getInt("id"));
+                    m.put("title", rs.getString("title"));
+                    m.put("content", rs.getString("content"));
+                    m.put("authorName", rs.getString("author_name"));
+                    m.put("createTime", rs.getTimestamp("create_time"));
+                    m.put("status", rs.getInt("status"));
+                    return m;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
     public boolean add(String title, String content, int authorId) {
         Connection conn = null;
         PreparedStatement pst = null;

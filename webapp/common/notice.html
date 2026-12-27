@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>系统公告 - 在线考试系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .notice-layout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+        .notice-list-panel{padding:0;overflow:hidden}
+        .notice-search{padding:12px;border-bottom:1px solid var(--border)}
+        .notice-items{max-height:640px;overflow:auto}
+        .notice-item{padding:13px 15px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
+        .notice-item:hover{background:#f8fafc}
+        .notice-item.active{background:#eff6ff;border-left:3px solid #2563eb;padding-left:12px}
+        .notice-item-title{font-weight:600;font-size:14px;color:#0f172a;margin-bottom:5px;line-height:1.45}
+        .notice-item-excerpt{font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
+        .notice-item-meta{font-size:11px;color:#94a3b8}
+        .notice-detail{min-height:420px}
+        .notice-detail-head{border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:18px}
+        .notice-detail-head h2{margin:0 0 10px;font-size:20px;line-height:1.4;color:#0f172a}
+        .notice-detail-meta{font-size:12px;color:#64748b;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+        .notice-detail-body{font-size:14px;line-height:1.9;color:#334155;white-space:pre-wrap;word-break:break-word}
+        .notice-empty{padding:36px 16px;text-align:center;color:#94a3b8;font-size:13px}
+        @media (max-width:860px){.notice-layout{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+        <header class="topbar" id="topbar"></header>
+        <main class="content">
+            <div class="notice-layout">
+                <div class="card notice-list-panel">
+                    <div class="notice-search">
+                        <input class="input" id="searchInput" placeholder="搜索公告标题或内容..." oninput="renderList()">
+                    </div>
+                    <div class="notice-items" id="noticeItems"><div class="notice-empty">加载中...</div></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>公告正文</h3><span id="detailHint" style="font-size:12px;color:#64748b">点击左侧公告查看完整内容</span></div>
+                    <div class="card-body notice-detail" id="detailPane">
+                        <div class="notice-empty">请选择一条公告</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="../js/common.js?v=3.0"></script>
+<script>
+let notices = [];
+let selectedId = Number(new URLSearchParams(location.search).get('id') || 0);
+
+function excerpt(text, max) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, max) + '…' : s;
+}
+
+function renderList() {
+    const kw = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const filtered = notices.filter(n => !kw
+        || String(n.title || '').toLowerCase().includes(kw)
+        || String(n.content || '').toLowerCase().includes(kw));
+    const box = document.getElementById('noticeItems');
+    if (!filtered.length) {
+        box.innerHTML = '<div class="notice-empty">' + (notices.length ? '没有匹配的公告' : '暂无已发布公告') + '</div>';
+        return;
+    }
+    if (!filtered.some(n => n.id === selectedId)) selectedId = filtered[0].id;
+    box.innerHTML = filtered.map(n =>
+        '<div class="notice-item' + (n.id === selectedId ? ' active' : '') + '" onclick="selectNotice(' + n.id + ')">'
+        + '<div class="notice-item-title">' + esc(n.title) + '</div>'
+        + '<div class="notice-item-excerpt">' + esc(excerpt(n.content, 56)) + '</div>'
+        + '<div class="notice-item-meta">' + esc(n.authorName || '系统') + ' · ' + fmt(n.createTime) + '</div>'
+        + '</div>').join('');
+    renderDetail();
+}
+
+function selectNotice(id) {
+    selectedId = Number(id);
+    renderList();
+    if (location.search) history.replaceState(null, '', location.pathname + '?id=' + selectedId);
+}
+
+function renderDetail() {
+    const pane = document.getElementById('detailPane');
+    const n = notices.find(x => x.id === selectedId);
+    if (!n) {
+        pane.innerHTML = '<div class="notice-empty">请选择一条公告</div>';
+        document.getElementById('detailHint').textContent = '点击左侧公告查看完整内容';
+        return;
+    }
+    document.getElementById('detailHint').textContent = '共 ' + notices.length + ' 条已发布公告';
+    pane.innerHTML = '<div class="notice-detail-head">'
+        + '<h2>' + esc(n.title) + '</h2>'
+        + '<div class="notice-detail-meta">'
+        + '<span>发布人：<b>' + esc(n.authorName || '系统') + '</b></span>'
+        + '<span>发布时间：' + fmt(n.createTime) + '</span>'
+        + '<span class="badge badge-success">已发布</span>'
+        + '</div></div>'
+        + '<div class="notice-detail-body">' + esc(n.content) + '</div>';
+}
+
+(async function () {
+    const profile = await initPage('系统公告', 'notice');
+    if (!profile) return;
+    try {
+        notices = await api('/api/common/notices');
+        if (!selectedId && notices.length) selectedId = notices[0].id;
+        renderList();
+    } catch (e) {
+        document.getElementById('noticeItems').innerHTML = '<div class="notice-empty">加载失败：' + esc(e.message) + '</div>';
+    }
+})();
+</script>
+</body>
+</html>

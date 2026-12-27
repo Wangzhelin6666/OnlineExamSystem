@@ -23,7 +23,7 @@ import java.util.Map;
  * 防止直接输入 URL 越权访问；同时校验账号在库中的实时状态，禁用后立即失效。
  */
 @WebFilter({
-        "/admin/*", "/teacher/*", "/student/*", "/api/*",
+        "/admin/*", "/teacher/*", "/student/*", "/common/*", "/api/*",
         "/login", "/logout", "/submitExam", "/examPage", "/examList", "/question"
 })
 public class AuthFilter implements Filter {
