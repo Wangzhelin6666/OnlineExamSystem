@@ -46,8 +46,8 @@ OnlineExamSystem/
 ├── database/upgrade_v2.sql    面向已有 v1 数据库的幂等升级脚本
 ├── lib/           javax.servlet-api-4.0.1.jar（仅编译期依赖）
 ├── dist/          OnlineExamSystem.war（可直接部署）
-├── tests/smoke_test.sh        55 项接口冒烟测试
-├── tests/full_crud_test.sh    221 项三角色全功能 CRUD 端到端测试（自动清理测试数据）
+├── tests/smoke_test.sh        63 项接口冒烟测试
+├── tests/full_crud_test.sh    226 项三角色全功能 CRUD 端到端测试（自动清理测试数据）
 └── docs/          课程设计交付文档与设计图
 ```
 
@@ -61,7 +61,7 @@ OnlineExamSystem/
 3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
 4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
 5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
-6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（55 项接口冒烟）；完整功能验收：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/full_crud_test.sh`（221 项三角色 CRUD 端到端，自动清理测试数据）。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（63 项接口冒烟）；完整功能验收：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/full_crud_test.sh`（226 项三角色 CRUD 端到端，自动清理测试数据）。
 
 详细步骤见 [docs/03_部署文档.md](docs/03_部署文档.md)。
 
@@ -87,7 +87,7 @@ OnlineExamSystem/
 | `docs/01_数据库设计说明.md` | E-R 模型、逻辑结构、13 张表字段与约束、索引与编码约定 |
 | `docs/02_系统架构与模块设计.md` | 分层架构、类图、模块划分、接口清单、关键算法与性能优化 |
 | `docs/03_部署文档.md` | 环境、编译、数据库导入与 v2 升级、Tomcat 部署、常见故障 |
-| `docs/04_测试用例与测试记录.md` | 正常/异常/边界用例、55 项冒烟 + 221 项全功能 CRUD 断言、执行记录与自评 |
+| `docs/04_测试用例与测试记录.md` | 正常/异常/边界用例、63 项冒烟 + 226 项全功能 CRUD 断言、执行记录与自评 |
 | `docs/05_需求追踪矩阵.md` | 需求文档条款、评分表考核项 → 实现与文档落点 |
 | `docs/06_项目分工与进度.md` | 选题论证、角色分工、协作规则、进度安排 |
 | `docs/figures/` | 架构图、E-R 图、类图、业务流程图、数据流图、用例图、界面原型图 |

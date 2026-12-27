@@ -86,8 +86,17 @@ public class GzipFilter implements Filter {
             byte[] body = buffer.toByteArray();
             if (body.length == 0) return;
             String ct = getContentType();
-            boolean textLike = ct == null || ct.contains("json") || ct.contains("text")
-                    || ct.contains("javascript") || ct.contains("xml");
+            String cd = getHeader("Content-Disposition");
+            boolean attachment = cd != null && cd.toLowerCase().contains("attachment");
+            String mime = ct == null ? "" : ct.toLowerCase();
+            // 仅压缩明确的文本/JSON 类型；附件下载（xlsx/csv 等）与二进制一律不压缩，
+            // 避免 openxmlformats 等 MIME 被 contains("xml") 误判导致下载文件损坏
+            boolean textLike = !attachment && (mime.startsWith("application/json")
+                    || mime.startsWith("text/")
+                    || mime.startsWith("application/javascript")
+                    || mime.startsWith("application/xml")
+                    || mime.endsWith("+json")
+                    || mime.endsWith("+xml"));
             if (textLike && body.length >= 1024) {
                 ByteArrayOutputStream gz = new ByteArrayOutputStream(body.length / 2 + 64);
                 try (GZIPOutputStream g = new GZIPOutputStream(gz)) {

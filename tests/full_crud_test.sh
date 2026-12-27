@@ -483,9 +483,15 @@ check "违规自动交卷落库" "1|1|2" "$(sql "SELECT CONCAT(submit_status,'|'
 # 导出文件内容与登录边界
 curl -s --max-time 20 -b "$TMP/teacher.jar" "$BASE/api/teacher/scores?action=export&examId=1" -o "$TMP/scores.csv"
 check "CSV导出含UTF8 BOM" "EFBBBF" "$(head -c 3 "$TMP/scores.csv" | od -An -tx1 | tr -d ' \n' | tr 'a-f' 'A-F')"
-curl -s --max-time 20 -b "$TMP/teacher.jar" "$BASE/api/teacher/analysis?examId=1&action=export" -o "$TMP/analysis.xlsx"
+curl -s --max-time 20 -b "$TMP/teacher.jar" -H 'Accept-Encoding: gzip, deflate, br' --compressed \
+    -D "$TMP/analysis.hdr" "$BASE/api/teacher/analysis?examId=1&action=export" -o "$TMP/analysis.xlsx"
 check "XLSX为有效ZIP包" "PK" "$(head -c 2 "$TMP/analysis.xlsx")"
 check "XLSX包含三张Sheet" "3" "$(unzip -Z1 "$TMP/analysis.xlsx" 2>/dev/null | grep -c 'xl/worksheets/sheet')"
+check "XLSX附件未被Gzip压缩" "0" "$(grep -ic '^Content-Encoding: gzip' "$TMP/analysis.hdr")"
+check "XLSX成绩明细含数据行" "1" "$(unzip -p "$TMP/analysis.xlsx" xl/worksheets/sheet1.xml 2>/dev/null | grep -c '<row r="2"')"
+check "XLSX统计分析含指标" "1" "$(unzip -p "$TMP/analysis.xlsx" xl/worksheets/sheet2.xml 2>/dev/null | grep -c '参考人数')"
+check "分析JSON含stats聚合" "1" "$(get -b "$TMP/teacher.jar" "$BASE/api/teacher/analysis?examId=1" | grep -c '"avg_score"')"
+check "试卷详情组卷(GET)有题目" "1" "$(get -b "$TMP/teacher.jar" "$BASE/api/teacher/papers?action=detail&paperId=1" | grep -c '"questionId"')"
 check "错误密码登录被拒" "302" "$(status_of -X POST -d 'username=admin&password=wrong123' "$BASE/login")"
 curl -s --max-time 10 -b "$TMP/crud_stu.jar" -c "$TMP/crud_stu.jar" -o /dev/null "$BASE/logout"
 check "退出登录后接口401" "401" "$(status_of -b "$TMP/crud_stu.jar" "$BASE/api/common/profile")"

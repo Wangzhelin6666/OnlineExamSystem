@@ -196,11 +196,11 @@ public class AnalyticsDao {
 
             Map<String, Object> stats = queryOne(conn,
                     "SELECT COUNT(*) AS attendees, "
-                    + "SUM(CASE WHEN submit_status=1 THEN 1 ELSE 0 END) AS submitted, "
-                    + "MAX(CASE WHEN submit_status=1 THEN total_score END) AS max_score, "
-                    + "MIN(CASE WHEN submit_status=1 THEN total_score END) AS min_score, "
-                    + "ROUND(AVG(CASE WHEN submit_status=1 THEN total_score END),1) AS avg_score, "
-                    + "SUM(CASE WHEN submit_status=1 AND total_score >= p.total_score*0.6 THEN 1 ELSE 0 END) AS passed "
+                    + "SUM(CASE WHEN s.submit_status=1 THEN 1 ELSE 0 END) AS submitted, "
+                    + "MAX(CASE WHEN s.submit_status=1 THEN s.total_score END) AS max_score, "
+                    + "MIN(CASE WHEN s.submit_status=1 THEN s.total_score END) AS min_score, "
+                    + "ROUND(AVG(CASE WHEN s.submit_status=1 THEN s.total_score END),1) AS avg_score, "
+                    + "SUM(CASE WHEN s.submit_status=1 AND s.total_score >= p.total_score*0.6 THEN 1 ELSE 0 END) AS passed "
                     + "FROM student_exam_score s JOIN exam e ON s.exam_id=e.id JOIN paper p ON e.paper_id=p.id "
                     + "WHERE s.exam_id=?", examId);
             if (stats == null) stats = new LinkedHashMap<>();
@@ -266,7 +266,7 @@ public class AnalyticsDao {
             // 排名明细
             data.put("ranking", queryMaps(conn,
                     "SELECT @rn:=@rn+1 AS rank_no, u.username, u.real_name, c.class_name, s.total_score, s.submit_time, "
-                    + "s.violation_count FROM student_exam_score s JOIN user u ON s.student_id=u.id "
+                    + "s.violation_count, s.auto_submitted FROM student_exam_score s JOIN user u ON s.student_id=u.id "
                     + "LEFT JOIN `class` c ON u.class_id=c.id, (SELECT @rn:=0) t "
                     + "WHERE s.exam_id=? AND s.submit_status=1 "
                     + "ORDER BY s.total_score DESC, s.submit_time", examId));

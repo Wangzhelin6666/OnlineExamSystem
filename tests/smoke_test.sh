@@ -135,9 +135,26 @@ done
 check "非法action给出明确提示" 1 "$(body_of -b "$TMP/admin.jar" -X POST -d 'action=save' "$BASE/api/admin/users" | grep -c '未知的操作类型')"
 
 XLSX_FILE="$TMP/analysis.xlsx"
-XLSX_CODE=$(curl -s --max-time 20 -b "$TMP/teacher.jar" -o "$XLSX_FILE" -w '%{http_code}' "$BASE/api/teacher/analysis?examId=1&action=export")
+XLSX_HEADERS="$TMP/analysis.hdr"
+XLSX_CODE=$(curl -s --max-time 20 -b "$TMP/teacher.jar" \
+    -H 'Accept-Encoding: gzip, deflate, br' --compressed \
+    -D "$XLSX_HEADERS" -o "$XLSX_FILE" -w '%{http_code}' "$BASE/api/teacher/analysis?examId=1&action=export")
 check "考试分析三Sheet导出" "200" "$XLSX_CODE"
 check "导出文件为有效xlsx压缩包" 1 "$(head -c 2 "$XLSX_FILE" | grep -c 'PK')"
+check "xlsx附件未被Gzip压缩" 0 "$(grep -ic '^Content-Encoding: gzip' "$XLSX_HEADERS")"
+S1=$(unzip -p "$XLSX_FILE" xl/worksheets/sheet1.xml 2>/dev/null)
+S2=$(unzip -p "$XLSX_FILE" xl/worksheets/sheet2.xml 2>/dev/null)
+S3=$(unzip -p "$XLSX_FILE" xl/worksheets/sheet3.xml 2>/dev/null)
+check "成绩明细Sheet含数据行" 1 "$(echo "$S1" | grep -c '<row r="2"')"
+check "统计分析Sheet含指标数据" 1 "$(echo "$S2" | grep -c '参考人数')"
+check "题目正确率Sheet含数据行" 1 "$(echo "$S3" | grep -c '<row r="2"')"
+ANALYSIS_BODY=$(body_of -b "$TMP/teacher.jar" "$BASE/api/teacher/analysis?examId=1")
+check "分析JSON包含stats与ranking" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"stats"')"
+check "分析JSON包含统计聚合字段" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"avg_score"')"
+DETAIL_BODY=$(body_of -b "$TMP/teacher.jar" "$BASE/api/teacher/papers?action=detail&paperId=1")
+check "试卷详情组卷接口(GET)返回题目" 1 "$(echo "$DETAIL_BODY" | grep -c '"questionId"')"
+DETAIL_POST=$(body_of -b "$TMP/teacher.jar" -X POST -d 'action=detail&paperId=1' "$BASE/api/teacher/papers")
+check "试卷详情组卷接口(POST回落)返回题目" 1 "$(echo "$DETAIL_POST" | grep -c '"questionId"')"
 
 AUTO_BODY=$(body_of -b "$TMP/teacher.jar" -X POST \
     -d 'paperName=冒烟测试-智能组卷&type1=2&type3=1&type5=1&ratio1=0.5&ratio2=0.3&ratio3=0.2' \
@@ -154,6 +171,6 @@ fi
 
 echo
 echo "=== 结果：PASS=$PASS FAIL=$FAIL 合计=$((PASS+FAIL)) ==="
-rm -f "$TMP"/*.jar "$TMP"/*.login "$TMP"/*.xlsx
+rm -f "$TMP"/*.jar "$TMP"/*.login "$TMP"/*.xlsx "$TMP"/*.hdr
 rmdir "$TMP" 2>/dev/null
 [ "$FAIL" -eq 0 ]

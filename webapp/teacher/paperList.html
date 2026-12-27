@@ -25,7 +25,7 @@
 </div>
 <script src="../js/common.js"></script>
 <script>
-const TYPE_TEXT = { 1: '单选', 2: '多选', 3: '判断', 4: '简答' };
+const TYPE_TEXT = { 1: '单选', 2: '多选', 3: '判断', 4: '简答', 5: '填空', 6: '编程' };
 let papers = [], allQuestions = [];
 async function load() {
     papers = await api('/api/teacher/papers');
@@ -62,8 +62,8 @@ async function openCompose(paperId) {
     let detail, qs;
     try {
         [detail, qs] = await Promise.all([
-            api('/api/teacher/papers', { action: 'detail', paperId: paperId }),
-            api('/api/teacher/questions')
+            api('/api/teacher/papers', { action: 'detail', paperId: paperId }, 'GET'),
+            api('/api/teacher/questions', null, 'GET')
         ]);
     } catch (e) { toast(e.message, 'error'); return; }
     allQuestions = qs;

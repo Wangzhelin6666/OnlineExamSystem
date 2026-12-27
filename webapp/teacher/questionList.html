@@ -57,7 +57,7 @@ async function load() {
         subjectId: document.getElementById('fSubject').value,
         prefix: document.getElementById('fPrefix').value.trim(),
         chapter: document.getElementById('fChapter').value.trim()
-    });
+    }, 'GET');
     document.getElementById('qCount').textContent = list.length + ' 题';
     document.getElementById('tbody').innerHTML = list.length ? list.map(q =>
         '<tr><td>' + q.id + '</td><td><span class="tag tag-blue">' + typeName(q.questionType) + '</span></td>'

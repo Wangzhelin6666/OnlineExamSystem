@@ -77,7 +77,8 @@ public class PaperServlet extends BaseServlet {
         String action = param(req, "action", "add");
         int paperId = intParam(req, "paperId", 0);
         String rawAction = req.getParameter("action");
-        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
+        if (rawAction == null || rawAction.trim().isEmpty()
+                || "list".equals(action) || "detail".equals(action)) { doGet(req, resp); return; }
 
         if ("addQuestion".equals(action) || "removeQuestion".equals(action)) {
             Paper own = paperDao.findById(paperId);
