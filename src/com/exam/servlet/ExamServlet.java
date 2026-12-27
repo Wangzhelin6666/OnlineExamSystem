@@ -71,10 +71,23 @@ public class ExamServlet extends BaseServlet {
             } else {
                 StudentScore s = scoreDao.findScore(e.getId(), user.getId());
                 boolean submitted = s != null && s.getSubmitStatus() != null && s.getSubmitStatus() == 1;
+                int st = ExamDao.computeStatus(e);
+                boolean allowRetry = e.getAllowRetry() != null && e.getAllowRetry() == 1;
+                boolean canEnter = st == 1 && (!submitted || allowRetry);
+                if (st == 1 && !submitted && s != null) {
+                    Date startAnswer = com.exam.util.ExamTimeService.normalizeStart(
+                            e, user.getId(), s.getStartAnswerTime());
+                    Date dl = com.exam.util.ExamTimeService.deadline(e, user.getId(), startAnswer);
+                    long rem = Math.max(0, (dl.getTime() - System.currentTimeMillis()) / 1000);
+                    m.put("deadline", dl);
+                    m.put("remainingSeconds", rem);
+                    if (rem <= 0) canEnter = false;
+                }
                 m.put("submitStatus", submitted ? 1 : 0);
                 m.put("myScore", s == null ? null : s.getTotalScore());
                 m.put("pendingCount", submitted ? countPending(e.getId(), user.getId()) : 0);
-                m.put("canEnter", ExamDao.computeStatus(e) == 1 && (!submitted || (e.getAllowRetry() != null && e.getAllowRetry() == 1)));
+                m.put("hasSavedAnswers", !scoreDao.findAnswers(e.getId(), user.getId()).isEmpty());
+                m.put("canEnter", canEnter);
             }
             list.add(m);
         }

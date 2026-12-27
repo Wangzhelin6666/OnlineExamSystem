@@ -93,12 +93,10 @@ public class AnswerEventServlet extends BaseServlet {
                 && (exam.getAllowRetry() == null || exam.getAllowRetry() == 0)) {
             fail(resp, "试卷已提交，不能修改答案", 403); return;
         }
-        if (score != null && score.getStartAnswerTime() != null) {
-            int timeLimit = exam.getPaper() == null || exam.getPaper().getTimeLimit() == null
-                    ? 30 : exam.getPaper().getTimeLimit();
-            Date deadline = new Date(score.getStartAnswerTime().getTime() + timeLimit * 60_000L);
-            if (deadline.after(exam.getEndTime())) deadline = exam.getEndTime();
-            if (new Date().after(deadline)) { fail(resp, "答题时间已到", 403); return; }
+        Date startAnswer = score == null ? null
+                : com.exam.util.ExamTimeService.normalizeStart(exam, student.getId(), score.getStartAnswerTime());
+        if (new Date().after(com.exam.util.ExamTimeService.deadline(exam, student.getId(), startAnswer))) {
+            fail(resp, "答题时间已到", 403); return;
         }
         String raw = param(req, "events", "[]");
         List<Map<String, Object>> events;

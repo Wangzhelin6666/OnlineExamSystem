@@ -89,10 +89,15 @@ public abstract class BaseServlet extends HttpServlet {
     }
 
     protected void fail(HttpServletResponse resp, String msg, int code) throws IOException {
+        fail(resp, msg, code, null);
+    }
+
+    protected void fail(HttpServletResponse resp, String msg, int code, Object data) throws IOException {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("ok", false);
         m.put("code", code);
         m.put("msg", msg);
+        if (data != null) m.put("data", data);
         resp.setStatus(code);
         JsonUtil.write(resp, m);
     }

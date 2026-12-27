@@ -55,7 +55,8 @@ OnlineExamSystem/
 ├── tests/full_crud_test.sh        231 项三角色全功能 CRUD 端到端测试
 ├── tests/v3_architecture_test.sh  63 项超大规模架构能力测试
 ├── tests/v3_1_capture_test.sh     38 项屏幕共享与不定时抓拍端到端测试
-├── tests/notice_visibility_test.sh  38 项系统公告三角色可见性测试
+├── tests/notice_visibility_test.sh  39 项系统公告三角色可见性测试
+├── tests/exam_time_window_test.sh   15 项答题时间窗口与超时兜底测试
 └── docs/          课程设计交付文档与设计图（含 07 超大规模架构设计与模拟方案）
 ```
 
@@ -69,7 +70,7 @@ OnlineExamSystem/
 3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
 4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
 5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
-6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（63 项）；v3.1 屏幕共享与抓拍验收：`bash tests/v3_1_capture_test.sh`（38 项）；系统公告三角色可见性验收：`bash tests/notice_visibility_test.sh`（38 项，均自动清理测试数据）。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（63 项）；v3.1 屏幕共享与抓拍验收：`bash tests/v3_1_capture_test.sh`（38 项）；系统公告三角色可见性验收：`bash tests/notice_visibility_test.sh`（39 项）；答题时间窗口验收：`bash tests/exam_time_window_test.sh`（15 项，均自动清理测试数据）。
 
 已有库升级顺序：`upgrade_v2.sql` → `upgrade_v3.sql` → `upgrade_v3_1.sql`（均幂等，可重复执行）。
 
@@ -89,7 +90,7 @@ OnlineExamSystem/
 | 错题本 | 学生 | 按科目与题型筛选错题，查看正确率与解析 |
 | 成绩争议 | 全部 | 学生提交申诉，教师/管理员受理并通过/驳回，支持事务内调整单题得分与总分重算 |
 | 科目管理 | 管理员 | 科目编码、名称、状态维护，供题库/试卷/考试关联 |
-| 统一交卷服务 | 系统 | 正常交卷、超时自动交卷、违规自动交卷、教师强制交卷共用 `ExamSubmitService` 事务判分 |
+| 统一交卷服务 | 系统 | 正常交卷、超时自动交卷、违规自动交卷、教师强制交卷共用 `ExamSubmitService` 事务判分；`ExamTimeService` 统一时间窗口（起算不早于准入时间，异常记录自动校正），超时/考试结束未交卷时按已保存答案兜底自动交卷并引导成绩页 |
 
 ## 四·五、v3 超大规模架构能力（面向超大型场景的架构设计与模拟）
 

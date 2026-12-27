@@ -84,7 +84,14 @@ if echo "$EXAM_BODY" | grep -q '"ok":true'; then
 else
     check "已交卷学生被禁止重复作答(403)" 1 "$(echo "$EXAM_BODY" | grep -c '不允许重复作答')"
 fi
-check "考试未开始时禁止进入" 0 "$(body_of -b "$TMP/student.jar" "$BASE/api/student/exam?examId=2" | grep -c '"ok":true')"
+if [ -n "${MYSQL_BIN:-}" ] && [ -f "$MYSQL_BIN" ]; then
+    ORIG_START=$("$MYSQL_BIN" -uexamuser -p123456 -N -B exam_system -e "SELECT start_time FROM exam WHERE id=2" 2>/dev/null | tr -d '\r')
+    "$MYSQL_BIN" -uexamuser -p123456 exam_system -e "UPDATE exam SET start_time=DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE id=2" >/dev/null 2>&1
+    check "考试未开始时禁止进入" 0 "$(body_of -b "$TMP/student.jar" "$BASE/api/student/exam?examId=2" | grep -c '"ok":true')"
+    "$MYSQL_BIN" -uexamuser -p123456 exam_system -e "UPDATE exam SET start_time='$ORIG_START' WHERE id=2" >/dev/null 2>&1
+else
+    check "考试未开始时禁止进入" 0 "$(body_of -b "$TMP/student.jar" "$BASE/api/student/exam?examId=2" | grep -c '"ok":true')"
+fi
 
 # ---------- 6. 异常与边界 ----------
 check "不存在的考试返回404" "404" "$(status_of -b "$TMP/student.jar" "$BASE/api/student/exam?examId=99999")"

@@ -8,6 +8,7 @@ import com.exam.entity.PaperQuestion;
 import com.exam.entity.StudentAnswer;
 import com.exam.entity.StudentScore;
 import com.exam.entity.User;
+import com.exam.service.ExamSubmitService;
 import com.exam.util.AdmissionService;
 import com.exam.util.ExamCache;
 import com.exam.util.LogUtil;
@@ -48,8 +49,25 @@ public class ExamPageServlet extends BaseServlet {
         Exam exam = examDao.findById(examId);
         if (exam == null) { fail(resp, "考试不存在", 404); return; }
         int status = ExamDao.computeStatus(exam);
+        String resultUrl = req.getContextPath() + "/student/result.html?examId=" + examId;
         if (status == 0) { fail(resp, "考试尚未开始，请耐心等待", 403); return; }
-        if (status == 2) { fail(resp, "考试已结束，无法进入", 403); return; }
+        if (status == 2) {
+            StudentScore endedScore = scoreDao.findScore(examId, student.getId());
+            boolean endedSubmitted = endedScore != null && endedScore.getSubmitStatus() != null
+                    && endedScore.getSubmitStatus() == 1;
+            if (!endedSubmitted && !AdmissionService.isExamFrozen(examId)
+                    && !scoreDao.findAnswers(examId, student.getId()).isEmpty()) {
+                // 考试结束但仍有已保存答案未交卷：服务端兜底自动交卷，避免学生被卡死
+                autoSubmitSaved(exam, student, req);
+                redirectOrAutoSubmitted(resp, req, resultUrl,
+                        "考试已结束，系统已按已保存答案自动交卷，请查看成绩");
+                return;
+            }
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("redirectUrl", resultUrl);
+            fail(resp, endedSubmitted ? "考试已结束，请查看成绩" : "考试已结束，无法进入", 403, data);
+            return;
+        }
 
         // 考前资格核验与错峰准入（支持总部—区域—考点分批开考）
         AdmissionService.AdmissionResult admission = AdmissionService.check(exam, student);
@@ -67,14 +85,23 @@ public class ExamPageServlet extends BaseServlet {
 
         scoreDao.ensureStartAnswerTime(examId, student.getId());
         score = scoreDao.findScore(examId, student.getId());
-        Date startAnswer = score != null && score.getStartAnswerTime() != null
-                ? score.getStartAnswerTime() : new Date();
-        int timeLimit = exam.getPaper() == null || exam.getPaper().getTimeLimit() == null
-                ? 30 : exam.getPaper().getTimeLimit();
-        Date deadline = new Date(startAnswer.getTime() + timeLimit * 60_000L);
-        if (deadline.after(exam.getEndTime())) deadline = exam.getEndTime();
+        Date startAnswer = com.exam.util.ExamTimeService.normalizeStart(
+                exam, student.getId(), score == null ? null : score.getStartAnswerTime());
+        int timeLimit = com.exam.util.ExamTimeService.timeLimitMinutes(exam);
+        Date deadline = com.exam.util.ExamTimeService.deadline(exam, student.getId(), startAnswer);
         long remainingSeconds = Math.max(0, (deadline.getTime() - System.currentTimeMillis()) / 1000);
-        if (remainingSeconds <= 0) { fail(resp, "答题时间已到，无法进入", 403); return; }
+        if (remainingSeconds <= 0) {
+            if (!submitted && !AdmissionService.isExamFrozen(examId)) {
+                autoSubmitSaved(exam, student, req);
+                redirectOrAutoSubmitted(resp, req, resultUrl,
+                        "答题时间已到，系统已按已保存答案自动交卷，请查看成绩");
+                return;
+            }
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("redirectUrl", resultUrl);
+            fail(resp, "答题时间已到，无法进入", 403, data);
+            return;
+        }
 
         String deviceId = param(req, "deviceId", "");
         String deviceFp = AdmissionService.deviceFingerprint(req, deviceId);
@@ -204,5 +231,28 @@ public class ExamPageServlet extends BaseServlet {
         data.put("answerMeta", answerMeta);
         data.put("resume", resume);
         ok(resp, data);
+    }
+
+    /** 按服务端已保存答案兜底自动交卷，避免超时/结束后未交卷考生被卡死 */
+    private void autoSubmitSaved(Exam exam, User student, HttpServletRequest req) throws IOException {
+        Map<Integer, String> answers = new LinkedHashMap<>();
+        for (StudentAnswer a : scoreDao.findAnswers(exam.getId(), student.getId())) {
+            answers.put(a.getQuestionId(), a.getStudentAnswer() == null ? "" : a.getStudentAnswer());
+        }
+        new ExamSubmitService().submit(exam.getId(), student.getId(), answers,
+                true, true, req, student);
+    }
+
+    /** /examPage 页面跳转直接重定向到成绩页；API 返回带自动交卷标记的结构化响应 */
+    private void redirectOrAutoSubmitted(HttpServletResponse resp, HttpServletRequest req,
+                                         String resultUrl, String message) throws IOException {
+        if ("/examPage".equals(req.getServletPath())) {
+            resp.sendRedirect(resultUrl + "&autoSubmitted=1");
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("autoSubmitted", true);
+        data.put("redirectUrl", resultUrl);
+        fail(resp, message, 409, data);
     }
 }

@@ -53,11 +53,10 @@ public final class ExamSubmitService {
                 && oldScore.getSubmitStatus() == 1 && !allowRetry) {
             throw new SubmitException("该考试已提交，不允许重复交卷", 403);
         }
-        if (!force && oldScore != null && oldScore.getStartAnswerTime() != null) {
-            int timeLimit = exam.getPaper() == null || exam.getPaper().getTimeLimit() == null
-                    ? 30 : exam.getPaper().getTimeLimit();
-            Date deadline = new Date(oldScore.getStartAnswerTime().getTime() + timeLimit * 60_000L + 5_000L);
-            if (deadline.after(exam.getEndTime())) deadline = exam.getEndTime();
+        if (!force && oldScore != null) {
+            Date startAnswer = com.exam.util.ExamTimeService.normalizeStart(
+                    exam, studentId, oldScore.getStartAnswerTime());
+            Date deadline = com.exam.util.ExamTimeService.deadline(exam, studentId, startAnswer, 5_000L);
             if (new Date().after(deadline)) {
                 throw new SubmitException("答题时间已结束，系统已拒绝本次交卷", 403);
             }

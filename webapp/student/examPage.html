@@ -523,8 +523,16 @@ async function askSubmit() {
             if (pendingCount > 0) { e.preventDefault(); e.returnValue = ''; }
         });
     } catch (e) {
+        if (e.code === 409 || (e.data && e.data.autoSubmitted)) {
+            toast(e.message || '答题时间已到，已按已保存答案自动交卷', 'error');
+            location.href = CTX + '/student/result.html?examId=' + examId + '&submitted=1';
+            return;
+        }
+        const redirect = e.data && e.data.redirectUrl;
         document.getElementById('examRoot').innerHTML = '<div class="content"><div class="alert alert-danger">'
-            + esc(e.message) + '</div><a class="btn btn-primary" href="' + CTX + '/student/examList.html">返回考试列表</a></div>';
+            + esc(e.message) + '</div><div class="btn-group">'
+            + (redirect ? '<a class="btn btn-primary" href="' + esc(redirect) + '">查看成绩</a>' : '')
+            + '<a class="btn btn-secondary" href="' + CTX + '/student/examList.html">返回考试列表</a></div></div>';
     }
 })();
 </script>

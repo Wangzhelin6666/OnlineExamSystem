@@ -53,7 +53,12 @@
             console.error('[api] 非 JSON 响应', resp.status, url);
             throw new Error('服务器返回异常（HTTP ' + resp.status + '，' + url + '）');
         }
-        if (!resp.ok || !result.ok) throw new Error(result.msg || '请求失败（HTTP ' + resp.status + '）');
+        if (!resp.ok || !result.ok) {
+            const err = new Error(result.msg || '请求失败（HTTP ' + resp.status + '）');
+            err.code = result.code || resp.status;
+            err.data = result.data || null;
+            throw err;
+        }
         return result.data;
     }
 

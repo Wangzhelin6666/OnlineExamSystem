@@ -61,7 +61,11 @@ cleanup() {
         DELETE FROM user WHERE username LIKE 'crud_%';
         DELETE FROM notice WHERE title LIKE 'CRUD%';
         DELETE FROM subject WHERE subject_name LIKE 'CRUD%';
-        DELETE FROM \`class\` WHERE class_name LIKE 'CRUD%';" >/dev/null 2>&1
+        DELETE FROM \`class\` WHERE class_name LIKE 'CRUD%';
+        DELETE FROM student_exam_score WHERE student_id IN (SELECT id FROM user WHERE username LIKE 'crud_%');
+        DELETE FROM exam_candidate WHERE student_id IN (SELECT id FROM user WHERE username LIKE 'crud_%');
+        DELETE FROM exam_audit_event WHERE student_id IN (SELECT id FROM user WHERE username LIKE 'crud_%');
+        DELETE FROM user WHERE username LIKE 'crud_%';" >/dev/null 2>&1
     rm -f "$TMP"/*.jar "$TMP"/*.csv "$TMP"/*.xlsx
     echo "清理完成"
 }
@@ -70,6 +74,8 @@ trap cleanup EXIT
 echo "=== 在线考试系统 三角色全功能 CRUD 测试 ==="
 echo "BASE=$BASE"
 echo
+# 先清理上次异常中断可能残留的测试数据，保证幂等可重复执行
+cleanup
 
 # ============================================================
 # 0. 登录与全部页面可访问性
@@ -361,7 +367,10 @@ check "学生-成绩列表(R)" 1 "$(ok_of "$(get -b "$TMP/student.jar" "$BASE/ap
 check "学生-成绩详情(R)" 1 "$(ok_of "$(get -b "$TMP/student.jar" "$BASE/api/student/scores?action=detail&examId=1")")"
 check "学生-错题本(R)" 1 "$(ok_of "$(get -b "$TMP/student.jar" "$BASE/api/student/mistakes")")"
 check "学生-争议列表(R)" 1 "$(ok_of "$(get -b "$TMP/student.jar" "$BASE/api/student/disputes")")"
+ORIG_START=$(sql "SELECT start_time FROM exam WHERE id=2" | tr -d '\r')
+sql "UPDATE exam SET start_time=DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE id=2" >/dev/null
 check "学生-未开始考试禁止进入(负例)" 0 "$(ok_of "$(get -b "$TMP/crud_stu.jar" "$BASE/api/student/exam?examId=2")")"
+sql "UPDATE exam SET start_time='$ORIG_START' WHERE id=2" >/dev/null
 check "学生-不存在考试404(负例)" "404" "$(status_of -b "$TMP/crud_stu.jar" "$BASE/api/student/exam?examId=99999")"
 check "学生-越权教师题库(负例)" "403" "$(status_of -b "$TMP/student.jar" "$BASE/api/teacher/questions")"
 check "学生-越权管理员用户(负例)" "403" "$(status_of -b "$TMP/student.jar" "$BASE/api/admin/users")"
