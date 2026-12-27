@@ -26,6 +26,8 @@ public class NoticeServlet extends BaseServlet {
         User user = currentUser(req);
         String action = param(req, "action", "add");
         int id = intParam(req, "id", 0);
+        String rawAction = req.getParameter("action");
+        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
         if ("delete".equals(action)) {
             if (dao.delete(id)) {
                 LogUtil.record(req, user, "删除公告", "公告编号：" + id);

@@ -45,6 +45,12 @@ public class UserManageServlet extends BaseServlet {
         String action = param(req, "action");
         int id = intParam(req, "id", 0);
 
+        // 无 action 的 POST 视为列表查询（前端筛选请求误用 POST 时的兜底，与 GET 行为一致）
+        if (action == null || action.isEmpty()) {
+            doGet(req, resp);
+            return;
+        }
+
         if ("add".equals(action)) {
             String username = param(req, "username");
             String realName = param(req, "realName");
@@ -131,7 +137,7 @@ public class UserManageServlet extends BaseServlet {
                 fail(resp, "操作失败");
             }
         } else {
-            fail(resp, "未知操作：" + action);
+            fail(resp, "未知的操作类型：" + action + "（支持 add/update/delete/resetPwd/status）");
         }
     }
 }

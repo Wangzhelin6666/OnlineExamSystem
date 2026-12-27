@@ -117,6 +117,23 @@ check "仪表盘返回连接池指标" 1 "$(body_of -b "$TMP/admin.jar" "$BASE/a
 check "学生访问教师监控被拒" "403" "$(status_of -b "$TMP/student.jar" "$BASE/api/teacher/monitor?examId=1")"
 check "违规接口非法考试返回404" "404" "$(status_of -b "$TMP/student.jar" -X POST -d 'examId=99999&type=BLUR' "$BASE/api/student/violation")"
 
+# ---------- 8. 读写接口回落（防止“未知操作：null”回归） ----------
+for spec in \
+  "管理员用户列表POST无action回落|admin|/api/admin/users" \
+  "班级列表POST无action回落|admin|/api/admin/classes" \
+  "公告列表POST无action回落|admin|/api/admin/notices" \
+  "科目列表POST无action回落|admin|/api/common/subjects" \
+  "题库列表POST无action回落|teacher|/api/teacher/questions" \
+  "试卷列表POST无action回落|teacher|/api/teacher/papers" \
+  "考试列表POST无action回落|teacher|/api/teacher/exams" \
+  "待批阅列表POST无action回落|teacher|/api/teacher/mark" ; do
+    IFS='|' read -r name role path <<< "$spec"
+    body=$(body_of -b "$TMP/$role.jar" -X POST -d 'x=1' "$BASE$path")
+    if echo "$body" | grep -q '"ok":true'; then r=0; else r=1; fi
+    check "$name" 0 "$r" "$(echo "$body" | head -c 70)"
+done
+check "非法action给出明确提示" 1 "$(body_of -b "$TMP/admin.jar" -X POST -d 'action=save' "$BASE/api/admin/users" | grep -c '未知的操作类型')"
+
 XLSX_FILE="$TMP/analysis.xlsx"
 XLSX_CODE=$(curl -s --max-time 20 -b "$TMP/teacher.jar" -o "$XLSX_FILE" -w '%{http_code}' "$BASE/api/teacher/analysis?examId=1&action=export")
 check "考试分析三Sheet导出" "200" "$XLSX_CODE"

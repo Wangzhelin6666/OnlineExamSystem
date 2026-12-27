@@ -46,7 +46,7 @@ async function load() {
         role: document.getElementById('fRole').value,
         classId: document.getElementById('fClass').value,
         keyword: document.getElementById('fKeyword').value.trim()
-    });
+    }, 'GET');
     document.getElementById('tbody').innerHTML = users.length ? users.map(u =>
         '<tr><td>' + u.id + '</td><td><b>' + esc(u.username) + '</b></td><td>' + esc(u.realName) + '</td>'
         + '<td><span class="badge badge-info">' + ROLE_TEXT[u.role] + '</span></td>'

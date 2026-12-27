@@ -29,6 +29,8 @@ public class MarkServlet extends BaseServlet {
         req.setCharacterEncoding("UTF-8");
         User teacher = currentUser(req);
         String action = param(req, "action", "save");
+        String rawAction = req.getParameter("action");
+        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
         if ("save".equals(action)) {
             int answerId = intParam(req, "answerId", 0);
             BigDecimal score = decimalParam(req, "score", null);
@@ -48,7 +50,7 @@ public class MarkServlet extends BaseServlet {
                 fail(resp, "批阅失败");
             }
         } else {
-            fail(resp, "未知操作：" + action);
+            fail(resp, "未知的操作类型：" + action + "（支持 save）");
         }
     }
 }

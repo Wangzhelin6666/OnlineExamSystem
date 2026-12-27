@@ -40,6 +40,7 @@ public class ClassManageServlet extends BaseServlet {
         int id = intParam(req, "id", 0);
         String className = param(req, "className");
         String remark = param(req, "remark");
+        if (action == null || action.isEmpty()) { doGet(req, resp); return; }
         if ("add".equals(action) || "update".equals(action)) {
             if (className == null || className.isEmpty()) { fail(resp, "班级名称不能为空"); return; }
             ClassInfo c = new ClassInfo();
@@ -62,7 +63,7 @@ public class ClassManageServlet extends BaseServlet {
                 fail(resp, "删除失败：该班级下仍有学生账号");
             }
         } else {
-            fail(resp, "未知操作：" + action);
+            fail(resp, "未知的操作类型：" + action + "（支持 add/update/delete）");
         }
     }
 }

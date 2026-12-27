@@ -94,6 +94,8 @@ public class ExamServlet extends BaseServlet {
         User teacher = currentUser(req);
         String action = param(req, "action", "add");
         int id = intParam(req, "id", 0);
+        String rawAction = req.getParameter("action");
+        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
 
         if ("delete".equals(action)) {
             if (examDao.delete(id, teacher.getId())) {

@@ -76,6 +76,8 @@ public class PaperServlet extends BaseServlet {
         User teacher = currentUser(req);
         String action = param(req, "action", "add");
         int paperId = intParam(req, "paperId", 0);
+        String rawAction = req.getParameter("action");
+        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
 
         if ("addQuestion".equals(action) || "removeQuestion".equals(action)) {
             Paper own = paperDao.findById(paperId);
@@ -134,7 +136,7 @@ public class PaperServlet extends BaseServlet {
                 fail(resp, "保存失败，请确认试卷为本人创建");
             }
         } else {
-            fail(resp, "未知操作：" + action);
+            fail(resp, "未知的操作类型：" + action + "（支持 add/addQuestion/removeQuestion/delete）");
         }
     }
 }

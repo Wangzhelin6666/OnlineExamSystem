@@ -50,6 +50,8 @@ public class SubjectServlet extends BaseServlet {
         String action = param(req, "action", "add");
         int id = intParam(req, "id", 0);
         String name = param(req, "subjectName");
+        String rawAction = req.getParameter("action");
+        if (rawAction == null || rawAction.trim().isEmpty() || "list".equals(action)) { doGet(req, resp); return; }
         if (name == null || name.isEmpty()) { fail(resp, "科目名称不能为空"); return; }
         int teacherId = intParam(req, "teacherId", 0);
         String code = param(req, "code");
