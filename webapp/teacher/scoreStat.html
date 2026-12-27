@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <title>成绩统计 - 在线考试系统</title>
     <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .viz-summary{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;font-size:13px;color:#334155;line-height:1.7;margin-bottom:14px}
+        .viz-summary b{color:#0f172a}
+        .viz-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+        .viz-card{border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;background:#fff}
+        .viz-card h4{margin:0 0 8px;font-size:14px;color:#334155}
+        @media(max-width:900px){.viz-grid{grid-template-columns:1fr}}
+    </style>
 </head>
 <body>
 <div class="app-shell">
@@ -16,6 +24,7 @@
                     <div class="filter-bar">
                         <label style="font-weight:600">选择考试</label>
                         <select class="select" id="examSel" onchange="load()" style="min-width:260px"></select>
+                        <button class="btn btn-primary" onclick="exportReport()">可视化成绩报告（图表+文字）</button>
                         <button class="btn btn-secondary" onclick="exportCsv()">导出成绩 CSV</button>
                     </div>
                 </div>
@@ -25,6 +34,11 @@
                         <div class="stat-card"><div class="stat-icon green">▲</div><div><div class="stat-label">最高分</div><div class="stat-value" id="sMax">-</div></div></div>
                         <div class="stat-card"><div class="stat-icon orange">▼</div><div><div class="stat-label">最低分</div><div class="stat-value" id="sMin">-</div></div></div>
                         <div class="stat-card"><div class="stat-icon cyan">▦</div><div><div class="stat-label">平均分</div><div class="stat-value" id="sAvg">-</div></div></div>
+                    </div>
+                    <div class="viz-summary" id="vizSummary">成绩文字解读加载中...</div>
+                    <div class="viz-grid">
+                        <div class="viz-card"><h4>成绩分布（人数）</h4><div id="distChart"></div></div>
+                        <div class="viz-card"><h4>成绩排名 TOP10（分）</h4><div id="rankChart"></div></div>
                     </div>
                     <div class="table-wrap">
                         <table class="table">
@@ -38,9 +52,10 @@
     </div>
 </div>
 <script src="../js/common.js"></script>
+<script src="../js/charts.js"></script>
 <script>
 let exams = [], currentExamId = 0;
-const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' };
+const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
 async function load() {
     const sel = document.getElementById('examSel');
     currentExamId = Number(sel.value || 0);
@@ -52,6 +67,16 @@ async function load() {
     document.getElementById('sMax').textContent = st.maxScore == null ? '-' : st.maxScore;
     document.getElementById('sMin').textContent = st.minScore == null ? '-' : st.minScore;
     document.getElementById('sAvg').textContent = st.avgScore == null ? '-' : Number(st.avgScore).toFixed(2);
+    try {
+        const a = await api('/api/teacher/analysis', { examId: currentExamId }, 'GET');
+        const n = a.narrative || {};
+        document.getElementById('vizSummary').innerHTML =
+            '<b>总体概览：</b>' + esc(n.summary || '-') + '<br>'
+            + '<b>成绩分布：</b>' + esc(n.distributionText || '-') + '<br>'
+            + '<b>教学建议：</b>' + esc((n.suggestions || [])[0] || '暂无');
+        Charts.bar(document.getElementById('distChart'), (a.distribution || []).map(x => ({ name: x.range, value: x.count })), { color: '#2563eb' });
+        Charts.bar(document.getElementById('rankChart'), (a.ranking || []).slice(0, 10).map(r => ({ name: r.real_name || r.username, value: r.total_score })), { color: '#8b5cf6' });
+    } catch (e) { document.getElementById('vizSummary').textContent = '图表加载失败：' + e.message; }
     document.getElementById('tbody').innerHTML = data.list.length ? data.list.map(r =>
         '<tr><td>' + esc(r.username) + '</td><td><b>' + esc(r.realName) + '</b></td>'
         + '<td>' + esc(r.className || '-') + '</td><td><b>' + r.totalScore + '</b></td>'
@@ -77,6 +102,9 @@ async function detail(studentId) {
 }
 function exportCsv() {
     location.href = CTX + '/api/teacher/scores?action=export&examId=' + currentExamId;
+}
+function exportReport() {
+    window.open(CTX + '/api/teacher/analysis?action=report&examId=' + currentExamId, '_blank');
 }
 (async function () {
     await initPage('成绩统计', 'score', 2);

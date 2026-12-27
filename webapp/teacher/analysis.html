@@ -3,6 +3,22 @@
 <head>
     <meta charset="UTF-8"><title>考试分析 - 在线考试系统</title>
     <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .viz-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .narrative-box{background:linear-gradient(180deg,#f8fafc,#fff);border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px}
+        .narrative-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px 18px}
+        .narrative-item{font-size:13px;color:#334155;line-height:1.7}
+        .narrative-item b{color:#0f172a}
+        .narrative-item .n-head{display:inline-block;color:#1d4ed8;font-weight:700;margin-right:4px}
+        .advice-list{margin:8px 0 0;padding-left:20px;color:#334155;font-size:13px}
+        .advice-list li{margin:4px 0}
+        .grade-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#dbeafe;color:#1d4ed8}
+        .grade-pill.good{background:#dcfce7;color:#15803d}
+        .grade-pill.warn{background:#fef3c7;color:#b45309}
+        .grade-pill.bad{background:#fee2e2;color:#b91c1c}
+        .mini-tables{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        @media(max-width:900px){.mini-tables{grid-template-columns:1fr}}
+    </style>
 </head>
 <body>
 <div class="app-shell">
@@ -10,19 +26,39 @@
     <div class="main">
         <header class="topbar" id="topbar"></header>
         <main class="content">
-            <div class="card" style="margin-bottom:16px"><div class="card-body" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div class="card" style="margin-bottom:16px"><div class="card-body viz-toolbar">
                 <b>选择考试</b><select class="input" id="examSelect" style="min-width:260px"></select>
-                <button class="btn btn-primary btn-sm" id="exportBtn">导出 Excel（三 Sheet）</button>
+                <button class="btn btn-primary btn-sm" id="reportBtn">导出可视化报告（图表+数据+文字）</button>
+                <button class="btn btn-secondary btn-sm" id="exportBtn">导出 Excel（四 Sheet）</button>
                 <span id="examMeta" style="color:var(--muted);font-size:12px"></span>
             </div></div>
+
             <div class="analysis-metrics" id="metrics"></div>
-            <div class="chart-grid">
-                <div class="card chart-card"><div class="card-header"><h3>成绩分布</h3></div><div class="card-body" id="distChart"></div></div>
-                <div class="card chart-card"><div class="card-header"><h3>知识点掌握度（雷达图）</h3></div><div class="card-body" id="radarChart"></div></div>
-                <div class="card chart-card"><div class="card-header"><h3>各题正确率</h3></div><div class="card-body" id="accChart"></div></div>
-                <div class="card chart-card"><div class="card-header"><h3>成绩排名</h3></div><div class="card-body" id="rankChart"></div></div>
+
+            <div class="card" style="margin-bottom:16px">
+                <div class="card-header"><h3>智能文字诊断结论 <span class="grade-pill" id="gradePill">分析中</span></h3>
+                    <span style="color:var(--muted);font-size:12px">依据已交卷成绩自动生成，与导出报告口径一致</span></div>
+                <div class="card-body narrative-box" id="narrativeBox"><div class="empty">加载中...</div></div>
             </div>
-            <div class="card"><div class="card-header"><h3>题目明细</h3></div>
+
+            <div class="section-title" style="margin:18px 0 10px">可视化图表</div>
+            <div class="chart-grid">
+                <div class="card chart-card"><div class="card-header"><h3>成绩分布（人数）</h3></div><div class="card-body" id="distChart"></div></div>
+                <div class="card chart-card"><div class="card-header"><h3>知识点掌握度（正确率 %）</h3></div><div class="card-body" id="radarChart"></div></div>
+                <div class="card chart-card"><div class="card-header"><h3>各题正确率（%）</h3></div><div class="card-body" id="accChart"></div></div>
+                <div class="card chart-card"><div class="card-header"><h3>成绩排名 TOP10（分）</h3></div><div class="card-body" id="rankChart"></div></div>
+            </div>
+
+            <div class="mini-tables" style="margin-bottom:16px">
+                <div class="card"><div class="card-header"><h3>分数段分布</h3></div>
+                    <div class="card-body"><table class="table"><thead><tr><th>分数段</th><th>人数</th><th>占比</th></tr></thead>
+                    <tbody id="distBody"></tbody></table></div></div>
+                <div class="card"><div class="card-header"><h3>知识点掌握度</h3></div>
+                    <div class="card-body"><table class="table"><thead><tr><th>知识点 / 章节</th><th>作答</th><th>答对</th><th>正确率</th><th>平均分</th></tr></thead>
+                    <tbody id="knowBody"></tbody></table></div></div>
+            </div>
+
+            <div class="card"><div class="card-header"><h3>逐题作答明细</h3></div>
                 <div class="card-body"><table class="table"><thead><tr><th>#</th><th>题目</th><th>题型</th><th>知识点</th><th>满分</th><th>作答人数</th><th>答对人数</th><th>正确率</th><th>平均分</th></tr></thead>
                 <tbody id="qBody"></tbody></table></div></div>
         </main>
@@ -31,6 +67,13 @@
 <script src="../js/common.js"></script>
 <script src="../js/charts.js"></script>
 <script>
+function accBadge(v){
+    const c = v >= 80 ? 'tag-green' : v >= 60 ? 'tag-orange' : 'tag-red';
+    return '<span class="tag ' + c + '">' + (v || 0) + '%</span>';
+}
+function gradeClass(g){
+    return g === '优秀' || g === '良好' ? 'good' : g === '及格' ? 'warn' : g === '需加强' ? 'bad' : '';
+}
 (async function () {
     await initPage('考试分析', 'analysis', 2);
     const exams = await api('/api/teacher/exams');
@@ -41,26 +84,56 @@
     document.getElementById('exportBtn').onclick = function () {
         location.href = CTX + '/api/teacher/analysis?action=export&examId=' + sel.value;
     };
+    document.getElementById('reportBtn').onclick = function () {
+        window.open(CTX + '/api/teacher/analysis?action=report&examId=' + sel.value, '_blank');
+    };
     async function load() {
         const d = await api('/api/teacher/analysis', { examId: sel.value }, 'GET');
-        const s = d.stats || {}, e = d.exam || {};
-        document.getElementById('examMeta').textContent = e.exam_name + ' · 满分 ' + e.total_score;
+        const s = d.stats || {}, e = d.exam || {}, n = d.narrative || {};
+        document.getElementById('examMeta').textContent = e.exam_name + ' · 满分 ' + e.total_score
+            + ' · 平均得分率 ' + (n.scoreRate || 0) + '%';
         document.getElementById('metrics').innerHTML = [
             ['参考人数', s.attendees || 0], ['已交卷', s.submitted || 0], ['平均分', s.avg_score || 0],
             ['最高分', s.max_score || 0], ['最低分', s.min_score || 0], ['及格率', (s.passRate || 0) + '%'], ['违规记录', s.violations || 0]
         ].map(x => '<div class="metric-box"><div class="m-val">' + x[1] + '</div><div class="m-label">' + x[0] + '</div></div>').join('');
+
+        const pill = document.getElementById('gradePill');
+        pill.textContent = '综合评价：' + (n.grade || '-');
+        pill.className = 'grade-pill ' + gradeClass(n.grade);
+        const advice = (n.suggestions || []).map(x => '<li>' + esc(x) + '</li>').join('');
+        document.getElementById('narrativeBox').innerHTML =
+            '<div class="narrative-grid">'
+            + '<div class="narrative-item"><span class="n-head">一、总体概览</span>' + esc(n.summary || '-') + '</div>'
+            + '<div class="narrative-item"><span class="n-head">二、成绩分布</span>' + esc(n.distributionText || '-') + '</div>'
+            + '<div class="narrative-item"><span class="n-head">三、知识点掌握</span>' + esc(n.knowledgeText || '-') + '</div>'
+            + '<div class="narrative-item"><span class="n-head">四、题目诊断</span>' + esc(n.questionText || '-') + '</div>'
+            + '<div class="narrative-item"><span class="n-head">五、考风考纪</span>' + esc(n.disciplineText || '-') + '</div>'
+            + '</div>'
+            + '<div style="margin-top:12px"><span class="n-head">六、教学建议</span>'
+            + (advice ? '<ol class="advice-list">' + advice + '</ol>' : '<div class="empty">暂无建议</div>') + '</div>';
+
         Charts.bar(document.getElementById('distChart'), (d.distribution || []).map(x => ({ name: x.range, value: x.count })), { color: '#2563eb' });
         Charts.radar(document.getElementById('radarChart'), (d.knowledge || []).map(x => {
             const acc = x.answered ? Math.round(x.correct * 100 / x.answered) : 0;
             return { name: x.name, value: acc };
         }));
-        Charts.bar(document.getElementById('accChart'), (d.questions || []).map((q, i) => ({ name: 'Q' + (i + 1), value: q.accuracy || 0 })), { color: '#10b981' });
-        Charts.bar(document.getElementById('rankChart'), (d.ranking || []).slice(0, 10).map(r => ({ name: r.real_name || r.username, value: r.total_score })), { color: '#f59e0b' });
+        Charts.bar(document.getElementById('accChart'), (d.questions || []).map(q => ({ name: 'Q' + q.sort, value: q.accuracy || 0 })), { color: '#f59e0b' });
+        Charts.bar(document.getElementById('rankChart'), (d.ranking || []).slice(0, 10).map(r => ({ name: r.real_name || r.username, value: r.total_score })), { color: '#8b5cf6' });
+
+        const totalSub = s.submitted || 0;
+        document.getElementById('distBody').innerHTML = (d.distribution || []).map(x =>
+            '<tr><td>' + esc(x.range) + '</td><td>' + x.count + '</td><td>'
+            + (totalSub ? (x.count * 100 / totalSub).toFixed(1) : '0.0') + '%</td></tr>').join('')
+            || '<tr><td colspan="3" class="empty">暂无数据</td></tr>';
+        document.getElementById('knowBody').innerHTML = (d.knowledge || []).map(x => {
+            const acc = x.answered ? Math.round(x.correct * 100 / x.answered) : 0;
+            return '<tr><td>' + esc(x.name) + '</td><td>' + x.answered + '</td><td>' + x.correct
+                + '</td><td>' + accBadge(acc) + '</td><td>' + (x.avg_score || 0) + '</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
         document.getElementById('qBody').innerHTML = (d.questions || []).map(q =>
             '<tr><td>' + q.sort + '</td><td>' + esc(q.title) + '</td><td>' + typeName(q.question_type)
             + '</td><td>' + esc(q.knowledge) + '</td><td>' + q.full_score + '</td><td>' + q.answered
-            + '</td><td>' + q.correct + '</td><td><span class="tag ' + (q.accuracy >= 60 ? 'tag-green' : q.accuracy >= 30 ? 'tag-orange' : 'tag-red') + '">'
-            + (q.accuracy || 0) + '%</span></td><td>' + (q.avg_score || 0) + '</td></tr>').join('');
+            + '</td><td>' + q.correct + '</td><td>' + accBadge(q.accuracy) + '</td><td>' + (q.avg_score || 0) + '</td></tr>').join('');
     }
     sel.onchange = load;
     await load();

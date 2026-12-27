@@ -5,6 +5,8 @@ import com.exam.dao.ExamDao;
 import com.exam.dao.ScoreDao;
 import com.exam.entity.Exam;
 import com.exam.entity.User;
+import com.exam.util.AnalysisNarrative;
+import com.exam.util.AnalysisReportUtil;
 import com.exam.util.SmartPaperUtil;
 import com.exam.util.XlsxWriter;
 
@@ -36,14 +38,36 @@ public class AnalysisServlet extends BaseServlet {
             fail(resp, "无权分析该考试", 403); return;
         }
         Map<String, Object> data = analyticsDao.examAnalysis(examId);
-        if ("export".equals(param(req, "action"))) {
-            exportXlsx(resp, data);
+        Map<String, Object> narrative = AnalysisNarrative.build(data);
+        data.put("narrative", narrative);
+        String action = param(req, "action");
+        if ("export".equals(action)) {
+            exportXlsx(resp, data, narrative);
+            return;
+        }
+        if ("report".equals(action)) {
+            exportReport(resp, data, narrative);
             return;
         }
         ok(resp, data);
     }
 
-    private void exportXlsx(HttpServletResponse resp, Map<String, Object> data) throws IOException {
+    /** 单文件 HTML 可视化报告：图表 + 数据 + 文字结论，可直接打开或打印为 PDF */
+    private void exportReport(HttpServletResponse resp, Map<String, Object> data,
+                              Map<String, Object> narrative) throws IOException {
+        Map<String, Object> exam = (Map<String, Object>) data.get("exam");
+        String examName = exam == null ? "考试" : String.valueOf(exam.get("exam_name"));
+        String html = AnalysisReportUtil.render(data, narrative);
+        resp.setContentType("text/html;charset=UTF-8");
+        resp.setHeader("Content-Disposition", "inline; filename=\"exam-analysis-report.html\"; filename*=UTF-8''"
+                + URLEncoder.encode(examName + "-学情可视化报告.html", "UTF-8"));
+        resp.getWriter().write(html);
+        resp.getWriter().flush();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void exportXlsx(HttpServletResponse resp, Map<String, Object> data,
+                            Map<String, Object> narrative) throws IOException {
         Map<String, Object> exam = (Map<String, Object>) data.get("exam");
         Map<String, Object> stats = (Map<String, Object>) data.get("stats");
         String examName = exam == null ? "考试" : String.valueOf(exam.get("exam_name"));
@@ -89,6 +113,25 @@ public class AnalysisServlet extends BaseServlet {
                         q.get("correct"), q.get("accuracy"), q.get("avg_score"));
             }
         }
+
+        // Sheet 4：文字诊断结论与教学建议（与页面/HTML 报告口径一致）
+        XlsxWriter.Sheet s4 = xlsx.addSheet("分析结论");
+        s4.row("综合评价", narrative.get("grade"), "平均得分率(%)", narrative.get("scoreRate"));
+        s4.row("", "");
+        s4.row("分析维度", "文字诊断结论");
+        List<String> paragraphs = (List<String>) narrative.get("paragraphs");
+        if (paragraphs != null) for (String p : paragraphs) s4.row(p);
+        s4.row("", "");
+        s4.row("知识点", "正确率(%)", "作答次数");
+        List<Map<String, Object>> ks = (List<Map<String, Object>>) narrative.get("knowledgeRates");
+        if (ks != null) for (Map<String, Object> k : ks)
+            s4.row(k.get("name"), k.get("accuracy"), k.get("answered"));
+        s4.row("", "");
+        s4.row("薄弱题目", "知识点", "正确率(%)", "建议");
+        List<Map<String, Object>> weak = (List<Map<String, Object>>) narrative.get("weakQuestions");
+        if (weak != null) for (Map<String, Object> q : weak)
+            s4.row("第" + q.get("sort") + "题 " + q.get("title"), q.get("knowledge"),
+                    q.get("accuracy"), "重点讲评");
 
         resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         resp.setHeader("Content-Disposition", "attachment; filename=\"exam-analysis.xlsx\"; filename*=UTF-8''"

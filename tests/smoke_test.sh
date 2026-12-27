@@ -148,9 +148,20 @@ S3=$(unzip -p "$XLSX_FILE" xl/worksheets/sheet3.xml 2>/dev/null)
 check "成绩明细Sheet含数据行" 1 "$(echo "$S1" | grep -c '<row r="2"')"
 check "统计分析Sheet含指标数据" 1 "$(echo "$S2" | grep -c '参考人数')"
 check "题目正确率Sheet含数据行" 1 "$(echo "$S3" | grep -c '<row r="2"')"
+check "Excel包含分析结论Sheet" 1 "$(unzip -Z1 "$XLSX_FILE" 2>/dev/null | grep -c 'xl/worksheets/sheet4.xml')"
+check "分析结论Sheet含文字诊断" 1 "$(unzip -p "$XLSX_FILE" xl/worksheets/sheet4.xml 2>/dev/null | grep -c '文字诊断结论')"
 ANALYSIS_BODY=$(body_of -b "$TMP/teacher.jar" "$BASE/api/teacher/analysis?examId=1")
 check "分析JSON包含stats与ranking" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"stats"')"
 check "分析JSON包含统计聚合字段" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"avg_score"')"
+check "分析JSON包含文字诊断结论" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"summary"')"
+check "分析JSON包含教学建议" 1 "$(echo "$ANALYSIS_BODY" | grep -c '"suggestions"')"
+REPORT_FILE="$TMP/report.html"
+REPORT_CODE=$(curl -s --max-time 20 -b "$TMP/teacher.jar" -o "$REPORT_FILE" -w '%{http_code}' "$BASE/api/teacher/analysis?action=report&examId=1")
+check "可视化HTML报告导出" "200" "$REPORT_CODE"
+check "可视化报告含4张SVG图表" "4" "$(grep -o '<svg' "$REPORT_FILE" | wc -l)"
+check "可视化报告含4张数据表" "4" "$(grep -o '<table' "$REPORT_FILE" | wc -l)"
+check "可视化报告含文字诊断与打印" 1 "$(grep -c '文字诊断结论' "$REPORT_FILE")"
+check "可视化报告含教学建议" 1 "$(grep -c '教学建议' "$REPORT_FILE")"
 DETAIL_BODY=$(body_of -b "$TMP/teacher.jar" "$BASE/api/teacher/papers?action=detail&paperId=1")
 check "试卷详情组卷接口(GET)返回题目" 1 "$(echo "$DETAIL_BODY" | grep -c '"questionId"')"
 DETAIL_POST=$(body_of -b "$TMP/teacher.jar" -X POST -d 'action=detail&paperId=1' "$BASE/api/teacher/papers")
@@ -171,6 +182,6 @@ fi
 
 echo
 echo "=== 结果：PASS=$PASS FAIL=$FAIL 合计=$((PASS+FAIL)) ==="
-rm -f "$TMP"/*.jar "$TMP"/*.login "$TMP"/*.xlsx "$TMP"/*.hdr
+rm -f "$TMP"/*.jar "$TMP"/*.login "$TMP"/*.xlsx "$TMP"/*.hdr "$TMP"/*.html
 rmdir "$TMP" 2>/dev/null
 [ "$FAIL" -eq 0 ]
