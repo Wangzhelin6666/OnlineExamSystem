@@ -42,22 +42,30 @@
                 + '<td>' + (st.violation_count ? '<span class="violation-badge">' + st.violation_count + '</span>' : '0') + '</td>'
                 + '<td>' + (st.total_score == null ? '-' : st.total_score) + '</td>'
                 + '<td>' + (st.auto_submitted === 1 ? '<span class="tag tag-orange">自动</span>' : '-') + '</td>'
+                + '<td id="proctorCell_' + st.student_id + '">-</td>'
                 + '<td>' + (st.submit_status !== 1 && !isAdmin
                     ? '<button class="btn btn-danger btn-sm" onclick="forceSubmit(' + examId + ',' + st.student_id + ')">强制交卷</button>' : '-') + '</td></tr>';
-        }).join('') : '<tr><td colspan="9" class="empty">暂无作答数据</td></tr>';
+        }).join('') : '<tr><td colspan="10" class="empty">暂无作答数据</td></tr>';
 
         document.getElementById('violationBody').innerHTML = (d.violations || []).length ? d.violations.map(v =>
             '<tr><td>' + fmt(v.create_time) + '</td><td>' + esc(v.username) + ' ' + esc(v.real_name || '') + '</td>'
             + '<td><span class="tag tag-red">' + esc(v.violation_type) + '</span></td><td>' + esc(v.detail || '-') + '</td></tr>'
         ).join('') : '<tr><td colspan="4" class="empty">暂无违规记录</td></tr>';
+        if (window.MonitorProctor) MonitorProctor.renderStudentCells();
     }
     window.forceSubmit = async function (examId, studentId) {
         if (!await confirmBox('确认强制该学生交卷？系统将按当前已保存答案立即判分。')) return;
         try { await api('/api/teacher/forceSubmit', { examId: examId, studentId: studentId }); toast('已强制交卷'); load(); }
         catch (e) { toast(e.message, 'error'); }
     };
-    sel.onchange = load;
-    document.getElementById('refreshBtn').onclick = load;
+    sel.onchange = function () {
+        if (window.MonitorProctor) MonitorProctor.setExam(Number(sel.value));
+        load();
+    };
+    document.getElementById('refreshBtn').onclick = function () {
+        if (window.MonitorProctor) MonitorProctor.refresh();
+        load();
+    };
     await load();
     setInterval(load, 15000);
 })();

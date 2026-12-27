@@ -35,7 +35,7 @@ public class HealthServlet extends BaseServlet {
         m.put("db", dbOk);
         m.put("queueWorker", queueOk);
         m.put("nodeId", Observability.nodeId());
-        m.put("version", "v3.0");
+        m.put("version", "v3.1");
         m.put("examFreeze", RuntimeConfig.isOn("exam_freeze"));
         m.put("grayRelease", RuntimeConfig.isOn("gray_release"));
         if (dbError != null) m.put("error", dbError);

@@ -20,6 +20,7 @@ tests/.tmp/
 tests/.tmp_crud/
 tests/.tmp_v3/
 tests/*.jar
+webapp/uploads/
 
 # 操作系统
 Thumbs.db

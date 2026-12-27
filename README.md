@@ -1,4 +1,4 @@
-# 基于 Java 的在线考试系统（OnlineExamSystem v3 · 面向超大规模场景的架构设计与模拟）
+# 基于 Java 的在线考试系统（OnlineExamSystem v3.1 · 面向超大规模场景的架构设计与模拟）
 
 B/S 架构课程设计项目：Java Servlet + JDBC + MySQL + 原生 HTML/CSS/JavaScript（零前端框架依赖）。
 在 v2 全功能（三角色管理、六题型题库、智能组卷、考试监控、防作弊、自动判分、主观批阅、学情分析、错题本、成绩争议、图表+数据+文字可视化报告）基础上，按「超大型、跨校区/跨省、高利害考试」创新点升级：答题本地事件流与 Service Worker 断点续考、服务端可信留痕与风险分级、前后端错峰准入、持久化异步削峰队列、热点多级缓存、总部—区域—考点多级考务指挥、隐私合规、知识图谱/平行卷/CAT 模拟与全链路可观测演练。
@@ -41,18 +41,19 @@ OnlineExamSystem/
 ├── webapp/
 │   ├── login.html、sw.js（Service Worker 离线队列）、css/style.css
 │   ├── js/common.js、examTimer.js、examOfflineStore.js（IndexedDB 事件流）、
-│   │   charts.js、dashboard.js、monitor.js、dispute.js
+│   │   charts.js、dashboard.js、monitor.js、monitorProctor.js、examProctor.js、dispute.js
 │   ├── admin/      11 个页面（含指挥巡考中心、运维与演练中心、全链路审计与合规）
 │   ├── teacher/    13 个页面（含考前资格与核验、知识图谱与智能评价）
 │   ├── student/    7 个页面（答题页集成 IndexedDB + SW + 水印 + 心跳 + 断点续考）
 │   └── WEB-INF/    web.xml、classes/db.properties、lib/mysql-connector-java-8.0.30.jar
-├── database/exam_system.sql   建库建表 + v2/v3 增量 + 演示数据脚本（27 张表）
-├── database/upgrade_v2.sql / upgrade_v3.sql   幂等升级脚本
+├── database/exam_system.sql   建库建表 + v2/v3/v3.1 增量 + 演示数据脚本（30 张表）
+├── database/upgrade_v2.sql / upgrade_v3.sql / upgrade_v3_1.sql   幂等升级脚本
 ├── lib/           javax.servlet-api-4.0.1.jar（仅编译期依赖）
 ├── dist/          OnlineExamSystem.war（可直接部署）
 ├── tests/smoke_test.sh            72 项接口冒烟测试
 ├── tests/full_crud_test.sh        231 项三角色全功能 CRUD 端到端测试
-├── tests/v3_architecture_test.sh  62 项超大规模架构能力测试
+├── tests/v3_architecture_test.sh  63 项超大规模架构能力测试
+├── tests/v3_1_capture_test.sh     38 项屏幕共享与不定时抓拍端到端测试
 └── docs/          课程设计交付文档与设计图（含 07 超大规模架构设计与模拟方案）
 ```
 
@@ -66,7 +67,9 @@ OnlineExamSystem/
 3. 编译：`javac -encoding UTF-8 -cp "lib/javax.servlet-api-4.0.1.jar;webapp/WEB-INF/lib/mysql-connector-java-8.0.30.jar" -d webapp/WEB-INF/classes $(find src -name "*.java")`（Windows 下 classpath 用 `;` 分隔）。
 4. 打包：`jar cvf dist/OnlineExamSystem.war -C webapp .`
 5. 部署：把 WAR 放入 Tomcat 的 `webapps/`，重启 Tomcat9。
-6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（62 项，自动清理测试数据）。
+6. 回归：`MYSQL_BIN="G:/mysqlchucun/MySQL57/bin/mysql.exe" bash tests/smoke_test.sh`（72 项接口冒烟）；完整功能验收：`bash tests/full_crud_test.sh`（231 项三角色 CRUD 端到端）；v3 架构能力验收：`bash tests/v3_architecture_test.sh`（63 项）；v3.1 屏幕共享与抓拍验收：`bash tests/v3_1_capture_test.sh`（38 项，均自动清理测试数据）。
+
+已有库升级顺序：`upgrade_v2.sql` → `upgrade_v3.sql` → `upgrade_v3_1.sql`（均幂等，可重复执行）。
 
 详细步骤见 [docs/03_部署文档.md](docs/03_部署文档.md)。
 
@@ -77,7 +80,7 @@ OnlineExamSystem/
 | 可视化仪表盘 | 全部 | KPI 卡片、SVG 环形/柱状/折线/雷达图、近 7 天趋势、待办、最近考试、公告、连接池状态 |
 | 六题型与题库增强 | 教师 | 单选/多选/判断/简答/填空/编程；知识点与解析、科目/难度/章节筛选、Trie 前缀联想检索、批量导入 |
 | 智能组卷 | 教师 | 按题型配额、难度比例与知识点覆盖权重自动抽题，输出适配度评分并落库 |
-| 考试监控 | 教师/管理员 | 实时在线人数、交卷进度、违规明细、15 秒自动刷新、教师强制交卷 |
+| 考试监控 | 教师/管理员 | 实时在线人数、交卷进度、违规明细、15 秒自动刷新、教师强制交卷；屏幕共享实时预览、不定时截图抓拍、抓拍留痕复核 |
 | 防作弊 | 学生 | 切屏/失焦/复制/粘贴/右键/开发者工具埋点，达阈值自动交卷并标记 `auto_submitted` |
 | 考试深度分析 | 教师 | 成绩分布、逐题正确率、知识点掌握度、排名；三 Sheet `.xlsx` 导出（纯 JDK 实现） |
 | 错题本 | 学生 | 按科目与题型筛选错题，查看正确率与解析 |
@@ -95,6 +98,7 @@ OnlineExamSystem/
 | 多级考务 | 总部—区域—考点、指挥巡考、离线应急包、延时/备用考场/答卷冻结 | `admin/command.html`、`CommandServlet` |
 | 数据与智能评价 | 知识图谱、难度 P/区分度 D 质量回写、平行卷 A/B/C、CAT 模拟、辅助阅卷建议、数据中台报告 | `teacher/knowledgeGraph.html`、`KnowledgeGraphServlet`、`MarkServlet`、`/api/admin/dataHub/report` |
 | 运维可观测 | 监控告警、模拟压测演练、灰度与考试隔离、历史答卷冷归档 | `admin/observability.html`、`ObservabilityServlet` |
+| 屏幕共享与不定时抓拍（v3.1） | 教师/管理员下发共享请求、立即抓拍、随机区间（默认 45~150s）不定时抓拍；考生端 `getDisplayMedia` 主动授权、低帧率压缩上报、指令轮询与 ACK；画面预览/留痕复核/鉴权取图/合规审计 | `js/examProctor.js`、`js/monitorProctor.js`、`MonitorCaptureServlet`、`CaptureImageServlet`、`exam_monitor_signal`/`capture`/`share_state` |
 
 ## 五、交付文档清单
 

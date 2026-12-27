@@ -531,3 +531,8 @@ body.exam-body { background: #eaf2fc; }
 .btn-light { background: rgba(255,255,255,.95); color: #1d4ed8; border: 1px solid rgba(255,255,255,.6); font-weight: 600; }
 .btn-light:hover { background: #fff; }
 .nav-q-btn.flagged { background: #fef3c7 !important; border-color: #f59e0b !important; color: #b45309 !important; font-weight: 700; }
+
+.mp-stu-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:7px;cursor:pointer}
+.mp-stu-row:hover{background:#f8fafc}
+.mp-stu-row.selected{border-color:#3b82f6;background:#eff6ff}
+.mp-thumb{width:72px;height:44px;object-fit:cover;border-radius:4px;cursor:pointer;border:1px solid #e2e8f0}
