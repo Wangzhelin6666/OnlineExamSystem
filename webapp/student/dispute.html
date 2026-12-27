@@ -16,6 +16,7 @@
                     <div class="hint-box">如对主观题评分或客观题判分有异议，可在此提交申诉，教师受理后复核并调整成绩。</div>
                     <form id="submitForm">
                         <div class="form-group"><label>选择考试</label><select class="input" name="examId" id="examSel" required></select></div>
+                        <div class="form-group"><label>关联题目（可选）</label><select class="input" name="answerId" id="answerSel"><option value="">整卷申诉（不针对具体题目）</option></select></div>
                         <div class="form-group"><label>申诉理由（不少于 5 字）</label><textarea class="input" name="reason" rows="3" required minlength="5" placeholder="请说明题号、疑义及理由..."></textarea></div>
                         <button class="btn btn-primary">提交申诉</button>
                     </form>

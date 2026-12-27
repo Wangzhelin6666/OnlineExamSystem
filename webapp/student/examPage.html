@@ -337,6 +337,17 @@ async function askSubmit() {
             + '</div></div>'
             + '</main></div>';
         buildSidebar();
+        if (!questions.length) {
+            document.getElementById('questionBox').innerHTML =
+                '<div class="alert alert-warning" style="margin:16px 0">本试卷暂无题目，请联系教师核实组卷内容。'
+                + '页面将于 5 秒后返回考试列表。</div>';
+            document.getElementById('nextBtn').disabled = true;
+            document.getElementById('prevBtn').disabled = true;
+            document.getElementById('submitBtn').disabled = true;
+            submitting = true; // 阻止计时器回调触发自动交卷
+            setTimeout(function () { location.href = CTX + '/student/examList.html'; }, 5000);
+            return;
+        }
         renderCurrent();
         bindActions();
         bindAntiCheat();

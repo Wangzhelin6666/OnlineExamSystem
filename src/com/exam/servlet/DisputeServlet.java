@@ -88,6 +88,26 @@ public class DisputeServlet extends BaseServlet {
                     fail(resp, "尚未交卷，不能发起成绩争议", 403); return;
                 }
                 if (reason == null || reason.trim().length() < 5) { fail(resp, "请填写不少于 5 个字的申诉理由"); return; }
+                // 同一场考试同一题目不允许重复申诉（待处理/已通过状态）
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id FROM exam_dispute WHERE exam_id=? AND student_id=? AND status IN (0,2) "
+                        + "AND ((answer_id IS NULL AND ?=0) OR answer_id=?) LIMIT 1")) {
+                    ps.setInt(1, examId); ps.setInt(2, user.getId());
+                    ps.setInt(3, answerId); ps.setInt(4, answerId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) { fail(resp, "该考试已存在未处理或已通过的申诉，请勿重复提交", 403); return; }
+                    }
+                }
+                // 校验 answer_id 归属本人本场考试
+                if (answerId > 0) {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT id FROM student_exam_answer WHERE id=? AND exam_id=? AND student_id=?")) {
+                        ps.setInt(1, answerId); ps.setInt(2, examId); ps.setInt(3, user.getId());
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) { fail(resp, "申诉题目不存在或不属于本场考试", 403); return; }
+                        }
+                    }
+                }
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO exam_dispute(exam_id,student_id,answer_id,reason,status) VALUES(?,?,?,?,0)")) {
                     ps.setInt(1, examId); ps.setInt(2, user.getId());
@@ -135,6 +155,14 @@ public class DisputeServlet extends BaseServlet {
                         ps.executeUpdate();
                     }
                     scoreDao.recalcTotalScore(conn, ownerExamId, stuId);
+                } else if (status == 2 && newScore != null) {
+                    // 申诉未关联具体题目：按教师裁定的总分直接修正（例如整卷复核）
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE student_exam_score SET total_score=? WHERE exam_id=? AND student_id=?")) {
+                        ps.setBigDecimal(1, newScore);
+                        ps.setInt(2, ownerExamId); ps.setInt(3, stuId);
+                        ps.executeUpdate();
+                    }
                 }
                 conn.commit();
                 LogUtil.record(req, user, "处理成绩争议", "争议 " + id + (status == 2 ? " 已通过" : " 已驳回"));

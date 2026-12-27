@@ -13,11 +13,31 @@
             + exams.filter(e => e.submitStatus === 1).map(e => '<option value="' + e.id + '">' + esc(e.examName) + '</option>').join('');
         const qExam = new URLSearchParams(location.search).get('examId');
         if (qExam) document.getElementById('examSel').value = qExam;
+
+        async function loadQuestions() {
+            const examId = document.getElementById('examSel').value;
+            const sel = document.getElementById('answerSel');
+            if (!examId) { sel.innerHTML = '<option value="">整卷申诉（不针对具体题目）</option>'; return; }
+            try {
+                const d = await api('/api/student/scores', { action: 'detail', examId: examId }, 'GET');
+                sel.innerHTML = '<option value="">整卷申诉（不针对具体题目）</option>'
+                    + (d.answers || []).map((a, i) => '<option value="' + a.answerId + '">'
+                        + '第' + (i + 1) + '题 [' + (typeName(a.questionType) || '试题') + '] '
+                        + esc(String(a.title || '').substring(0, 18)) + (a.title && a.title.length > 18 ? '…' : '')
+                        + '（得分 ' + (a.scoreGot === null ? '待批阅' : a.scoreGot) + '）</option>').join('');
+            } catch (e) { sel.innerHTML = '<option value="">整卷申诉（不针对具体题目）</option>'; }
+        }
+        document.getElementById('examSel').onchange = loadQuestions;
+        await loadQuestions();
+
         document.getElementById('submitForm').onsubmit = async function (e) {
             e.preventDefault();
             const f = e.target;
             try {
-                await api('/api/student/disputes', { examId: f.examId.value, reason: f.reason.value, action: 'submit' });
+                await api('/api/student/disputes', {
+                    examId: f.examId.value, answerId: f.answerId ? f.answerId.value : '',
+                    reason: f.reason.value, action: 'submit'
+                });
                 toast('申诉已提交'); f.reset(); load();
             } catch (err) { toast(err.message, 'error'); }
         };
@@ -40,10 +60,11 @@
             + '<div class="d-reason">申诉理由：' + esc(d.reason) + '</div>'
             + (d.teacher_reply ? '<div class="d-reply">处理意见：' + esc(d.teacher_reply)
                 + (d.new_score != null ? '（调整为 ' + d.new_score + ' 分）' : '') + '</div>' : '')
-            + (canHandle && d.status !== 2 && d.status !== 3
+                + (canHandle && d.status !== 2 && d.status !== 3
                 ? '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+                + (d.answer_id ? '' : '<div style="width:100%;font-size:12px;color:var(--muted)">该申诉未关联具体题目，填写的调整得分将直接作为该生本场考试总分。</div>')
                 + '<input class="input" style="width:220px" placeholder="处理意见" id="reply_' + d.id + '">'
-                + '<input class="input" type="number" step="0.5" style="width:110px" placeholder="调整得分" id="score_' + d.id + '">'
+                + '<input class="input" type="number" step="0.5" style="width:110px" placeholder="' + (d.answer_id ? '调整该题得分' : '调整总得分') + '" id="score_' + d.id + '">'
                 + '<button class="btn btn-success btn-sm" onclick="handle(' + d.id + ',2)">通过并改分</button>'
                 + '<button class="btn btn-danger btn-sm" onclick="handle(' + d.id + ',3)">驳回</button></div>' : '')
             + '</div>').join('') : '<div class="empty">暂无争议记录</div>';

@@ -1,6 +1,7 @@
 package com.exam.servlet;
 
 import com.exam.dao.AnalyticsDao;
+import com.exam.dao.ExamDao;
 import com.exam.dao.ScoreDao;
 import com.exam.entity.User;
 import com.exam.service.ExamSubmitService;
@@ -16,6 +17,7 @@ import java.util.Map;
 @WebServlet({"/api/teacher/monitor", "/api/admin/monitor", "/api/teacher/forceSubmit"})
 public class MonitorServlet extends BaseServlet {
     private final AnalyticsDao analyticsDao = new AnalyticsDao();
+    private final ExamDao examDao = new ExamDao();
     private final ScoreDao scoreDao = new ScoreDao();
 
     @Override
@@ -23,7 +25,9 @@ public class MonitorServlet extends BaseServlet {
         User teacher = currentUser(req);
         int examId = intParam(req, "examId", 0);
         boolean admin = "/api/admin/monitor".equals(req.getServletPath());
-        if (examId <= 0 || (!admin && !scoreDao.isExamOwnedByTeacher(examId, teacher.getId()))) {
+        if (examId <= 0) { fail(resp, "缺少考试编号", 400); return; }
+        if (!admin && examDao.findById(examId) == null) { fail(resp, "考试不存在", 404); return; }
+        if (!admin && !scoreDao.isExamOwnedByTeacher(examId, teacher.getId())) {
             fail(resp, "无权监控该考试", 403); return;
         }
         ok(resp, analyticsDao.monitor(examId));
