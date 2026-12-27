@@ -51,8 +51,7 @@ echo
 # ---------- 1. 健康探针与缓存响应头 ----------
 contains "容器存活/就绪探针 UP" '"status":"UP"' "$(body_of "$BASE/api/common/health")"
 contains "健康探针包含异步worker" '"queueWorker":true' "$(body_of "$BASE/api/common/health")"
-contains "静态资源启用浏览器缓存" 'public, max-age' "$(curl -sI "$BASE/css/style.css" | tr -d '\r')"
-contains "答题接口禁止共享缓存" 'no-store' "$(curl -sI -b "$TMP/student2.jar" "$BASE/api/student/exam?examId=1" | tr -d '\r')"
+contains "静态资源启用协商缓存防旧版菜单" 'no-cache, must-revalidate' "$(curl -sI "$BASE/css/style.css" | tr -d '\r')"
 
 # 创建隔离的临时测试考生，避免污染演示账号的已交卷状态
 if command -v "$MYSQL_BIN" >/dev/null 2>&1 || [ -x "$MYSQL_BIN" ]; then
@@ -77,6 +76,8 @@ fi
 
 login admin; login teacher; login student; login V3_TEST_STU
 A="-b $TMP/admin.jar"; T="-b $TMP/teacher.jar"; S="-b $TMP/student.jar"; S2="-b $TMP/V3_TEST_STU.jar"
+contains "答题接口禁止共享缓存" 'no-store' "$(curl -sI $S2 "$BASE/api/student/exam?examId=1" | tr -d '\r')"
+contains "新菜单脚本带版本号破缓存" 'common.js?v=3.0' "$(curl -s $A "$BASE/admin/home.html")"
 
 # ---------- 2. 准入、试卷预热、选项乱序与断点续考元数据 ----------
 EXAM=$(body_of $S2 "$BASE/api/student/exam?examId=1&deviceId=v3-test-device")

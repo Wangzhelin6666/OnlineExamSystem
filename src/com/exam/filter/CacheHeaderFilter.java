@@ -30,9 +30,11 @@ public class CacheHeaderFilter implements Filter {
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("X-Frame-Options", "SAMEORIGIN");
             if (path.startsWith("/css/") || path.startsWith("/js/") || path.startsWith("/images/")) {
-                response.setHeader("Cache-Control", "public, max-age=600");
-            } else if ("/sw.js".equals(path)) {
-                response.setHeader("Cache-Control", "no-cache");
+                // 协商缓存：仍可通过 ETag/Last-Modified 返回 304 节省开考高峰带宽，
+                // 但版本升级后浏览器必须向服务端校验，避免继续沿用旧版菜单/脚本。
+                response.setHeader("Cache-Control", "no-cache, must-revalidate");
+            } else if ("/sw.js".equals(path) || path.endsWith(".html")) {
+                response.setHeader("Cache-Control", "no-cache, must-revalidate");
             } else if (path.startsWith("/api/student/exam") || path.startsWith("/api/student/saveAnswer")
                     || path.startsWith("/api/student/answerEvents") || path.startsWith("/api/student/heartbeat")
                     || "/submitExam".equals(path) || path.startsWith("/api/student/violation")) {
