@@ -67,6 +67,7 @@ contains "仪表盘支持点击公告查看全文" "showNoticeDetail" "$(body_of
 contains "仪表盘提供查看全部公告入口" "查看全部" "$(body_of $A "$BASE/js/dashboard.js")"
 contains "管理员公告管理提供查看全文" "查看全文" "$(body_of $A "$BASE/admin/noticeList.html")"
 contains "公告查看页展示完整正文" "notice-detail-body" "$(body_of $A "$BASE/common/notice.html")"
+contains "公共脚本识别common目录上下文" "student|common" "$(body_of $A "$BASE/js/common.js?v=3.0")"
 
 # 4. 管理员新发布公告：三角色均可见完整正文
 PUB=$(body_of $A -X POST --data-urlencode "action=add" \

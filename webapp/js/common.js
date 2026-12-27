@@ -6,7 +6,8 @@
 
     function getCtx() {
         const p = location.pathname;
-        let m = p.match(/^(.*?)\/(?:admin|teacher|student)\/[^/]*$/);
+        // 支持 admin/teacher/student/common 三类子目录及根目录登录页
+        let m = p.match(/^(.*?)\/(?:admin|teacher|student|common)\/[^/]*$/);
         if (m) return m[1];
         m = p.match(/^(.*?)\/login\.html$/);
         return m ? m[1] : '';
@@ -238,7 +239,7 @@
     async function initPage(title, activeKey, expectedRole) {
         try {
             currentProfile = await api('/api/common/profile');
-        } catch (e) { return null; }
+        } catch (e) { toast('页面初始化失败：' + e.message, 'error'); return null; }
         const role = currentProfile.role;
         if (expectedRole && Number(expectedRole) !== Number(role)) {
             const folder = role === 1 ? 'admin' : (role === 2 ? 'teacher' : 'student');
