@@ -3,16 +3,48 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>全链路审计与隐私合规 - 在线考试系统</title>
+<title>隐私与审计中心 - 在线考试系统</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
-.timeline{border-left:2px solid #cbd5e1;margin-left:8px;padding-left:16px}
-.timeline-item{position:relative;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}
-.timeline-item::before{content:'';position:absolute;left:-22px;top:14px;width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid #fff}
-.timeline-item.risk::before{background:#ef4444}
-#auditContent .kpi-card{background:#fff;color:#0f172a;border:1px solid #e2e8f0;display:block;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
-#auditContent .kpi-card .stat-label{color:#475569;font-weight:600}
-#auditContent .kpi-card .stat-value{margin:4px 0}
+.pc-banner{background:linear-gradient(100deg,#eff6ff,#f8fafc);border:1px solid #bfdbfe;border-left:4px solid #2563eb;border-radius:10px;padding:14px 18px;margin-bottom:14px}
+.pc-banner h3{margin:0 0 6px;font-size:15px;color:#1e3a8a}
+.pc-banner p{margin:3px 0;font-size:12.5px;color:#334155;line-height:1.65}
+.pc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pc-chip{background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:3px 10px;font-size:11.5px;color:#1e40af;font-weight:600}
+#overviewCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#overviewCards .kpi-card,#auditContent .kpi-card{background:#fff;color:#0f172a;border:1px solid #e2e8f0;display:block;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+#overviewCards .kpi-card .stat-label,#auditContent .kpi-card .stat-label{color:#475569;font-weight:600;font-size:12px;line-height:1.4}
+#overviewCards .kpi-card .stat-value,#auditContent .kpi-card .stat-value{margin:4px 0}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.flow-step{font-size:11.5px;font-weight:600;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;cursor:pointer;white-space:nowrap}
+.flow-step:hover{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd}
+.flow-arrow{color:#94a3b8;font-size:12px}
+.pc-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:8px}
+.pc-tab{border:1px solid #e2e8f0;background:#fff;color:#475569;border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
+.pc-tab.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.pc-tab .cnt{font-size:11px;opacity:.85;margin-left:4px}
+.pc-detail-row td{background:#f8fafc;padding:14px 16px}
+.pc-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px 18px}
+.pc-kv div{font-size:12.5px;line-height:1.55;color:#334155}
+.pc-kv b{color:#0f172a;display:block;font-size:11.5px;margin-bottom:2px}
+.pc-sub{font-size:11px;color:#64748b;margin-top:2px}
+.pc-hash{font-family:Consolas,monospace;font-size:10.5px;color:#64748b}
+.pc-timeline{border-left:2px solid #cbd5e1;margin-left:8px;padding-left:16px}
+.pc-timeline-item{position:relative;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}
+.pc-timeline-item::before{content:'';position:absolute;left:-22px;top:14px;width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid #fff}
+.pc-timeline-item.risk::before{background:#ef4444}
+.pc-status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.st-ACTIVE{background:#dcfce7;color:#166534}.st-PENDING,.st-REVIEWING{background:#fef3c7;color:#92400e}
+.st-FROZEN,.st-REJECTED,.st-DENIED{background:#fee2e2;color:#991b1b}
+.st-CLEARED,.st-ANONYMIZED,.st-APPROVED{background:#dbeafe;color:#1e40af}
+.st-DISABLED,.st-DRAFT,.st-EXPIRED{background:#e2e8f0;color:#475569}
+.pc-note{font-size:12px;color:#475569;line-height:1.65;background:#f8fafc;border-left:3px solid #93c5fd;padding:9px 12px;border-radius:4px;margin:10px 0}
+.pc-consent-box{border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#fff;max-height:62vh;overflow:auto}
+.pc-consent-item{border-bottom:1px dashed #e2e8f0;padding:10px 0}
+.pc-consent-item:last-child{border-bottom:none}
+.pc-consent-item h4{margin:0 0 4px;font-size:13px;color:#0f172a}
+.pc-consent-item p{margin:3px 0;font-size:12px;color:#475569;line-height:1.6}
+.pc-btn-xs{padding:3px 8px;font-size:11.5px;border-radius:5px}
 </style>
 </head>
 <body>
@@ -21,65 +53,503 @@
 <div class="main">
 <header class="topbar" id="topbar"></header>
 <main class="content">
-<div class="alert alert-info">考前身份核验 → 考中服务端心跳/设备指纹/风险预警 → 考后交卷仲裁与争议复核：留痕来自 exam_audit_event、exam_answer_event 与 exam_violation 等真实表；风险评分由 AdmissionService 按违规、心跳缺口与设备切换加权计算，仅作预警提示，最终作弊认定由考务人员人工复核完成。系统不采集多机位音视频、不做人脸识别。</div>
-<div class="filter-bar">
-    <select class="input" id="examSel" onchange="loadCandidates()" style="max-width:260px"></select>
-    <select class="input" id="studentSel" onchange="loadAudit()" style="max-width:260px"></select>
-    <button class="btn btn-primary btn-sm" onclick="loadAudit()">查询全链路留痕</button>
+
+<div class="pc-banner">
+  <h3>隐私与审计中心 · 最小采集 / 明确目的 / 分级授权 / 人工复核 / 到期清理 / 全程可追溯</h3>
+  <p><b>不做人脸识别：</b>考前身份核验优先使用账号、学籍、人工或规则核验；如确需人脸核验，须单独说明必要性、单独告知并提供人工证件核验替代方案。</p>
+  <p><b>不无差别全程录像：</b>屏幕、摄像头采集仅用于考中异常复核。实时共享默认不自动落盘，仅在疑似异常时由主监考人工抓拍留痕；普通随堂测可只记录切屏、心跳等事件，不采集画面。</p>
+  <p><b>规则只标记，不定罪：</b>风险评分仅生成「疑似异常」预警，最终违规认定与成绩处置由监考或复核教师人工裁定，考生可查看标记并提交申诉。系统定位为辅助发现异常、支持人工复核与申诉，不宣称绝对防作弊。</p>
+  <div class="pc-chips">
+    <span class="pc-chip">学号掩码 · 姓名只显示姓</span>
+    <span class="pc-chip">IP 末段隐藏 · 设备指纹截断</span>
+    <span class="pc-chip">页面不展示原始视频</span>
+    <span class="pc-chip">审计只追加 · SHA-256 哈希链</span>
+    <span class="pc-chip">到期自动删除/匿名化 · 争议冻结</span>
+  </div>
 </div>
-<div id="auditContent"><div class="empty">请选择考试与考生</div></div>
-<div class="section-title">隐私与合规策略</div>
-<div class="card"><div class="card-header"><h3>数据采集范围、留存周期与访问控制（exam_compliance_policy 配置）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="policyTable"></table></div>
-<p style="font-size:12px;color:#64748b;margin:8px 0 0">说明：策略表记录采集范围、留存周期、脱敏级别与知情同意文本；每次查看审计留痕与调整策略都会写入 sys_log 访问日志。留存周期为档案管理配置，超期数据需管理员按周期执行归档或人工清理，系统不自动删除已产生的审计记录。</p></div></div>
-<div class="card" style="margin-top:14px"><div class="card-header"><h3>敏感数据访问留痕（sys_log）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="accessLogTable"></table></div></div></div>
+
+<div id="overviewCards" class="kpi-grid"></div>
+
+<div class="flow" id="flowBar" title="点击任一环节跳转对应功能区">
+  <span class="flow-step" data-tab="inventory">① 配置策略</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="changes">② 审批发布</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="consents">③ 考前告知确认</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="inventory">④ 按策略采集</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="chain">⑤ 异常标记</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="evidence">⑥ 申请查看</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="consents">⑦ 人工复核</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="consents">⑧ 申诉处理</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="retention">⑨ 到期清理</span><span class="flow-arrow">→</span>
+  <span class="flow-step" data-tab="chain">⑩ 清理留痕</span>
+</div>
+
+<div class="pc-tabs" id="pcTabs">
+  <button class="pc-tab active" data-tab="inventory">数据处理清单<span class="cnt" id="cntInventory"></span></button>
+  <button class="pc-tab" data-tab="chain">审计事件流<span class="cnt" id="cntChain"></span></button>
+  <button class="pc-tab" data-tab="evidence">证据访问审批<span class="cnt" id="cntEvidence"></span></button>
+  <button class="pc-tab" data-tab="consents">告知确认与申诉<span class="cnt" id="cntConsents"></span></button>
+  <button class="pc-tab" data-tab="changes">策略变更与到期清理<span class="cnt" id="cntChanges"></span></button>
+</div>
+
+<!-- ① 上层：数据处理清单 -->
+<section id="tab-inventory">
+  <div class="card">
+    <div class="card-header">
+      <h3>上层 · 数据处理清单（每类数据一行，区分开启条件与实际采集范围）</h3>
+      <button class="btn btn-secondary btn-sm" onclick="showCandidatePreview()">考生视角预览</button>
+    </div>
+    <div class="card-body">
+      <div class="table-wrap"><table class="table" id="inventoryTable"></table></div>
+      <p class="pc-note">保存期限均按「基础期限 + 争议冻结规则」执行：到期自动删除或匿名化；存在申诉、调查时依法冻结，结束后重新计时。修改采集范围或留存周期不能直接改，须填写原因并走审批。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ② 下层：全链路审计事件流 -->
+<section id="tab-chain" style="display:none">
+  <div class="card">
+    <div class="card-header">
+      <h3>下层 · 审计事件流（谁在什么时候做了什么，只追加不可删改）</h3>
+      <button class="btn btn-secondary btn-sm" onclick="verifyChain()">校验哈希链完整性</button>
+    </div>
+    <div class="card-body">
+      <div class="filter-bar">
+        <select class="input" id="phaseSel" onchange="renderChain()" style="max-width:180px">
+          <option value="ALL">全阶段</option><option value="PRE">考前</option><option value="DURING">考中</option>
+          <option value="POST">考后</option><option value="ADMIN">管理动作</option>
+        </select>
+        <select class="input" id="riskSel" onchange="renderChain()" style="max-width:150px">
+          <option value="-1">全部风险</option><option value="0">0 信息</option>
+          <option value="1">1 低</option><option value="2">2 中</option><option value="3">3 高</option>
+        </select>
+        <input class="input" id="chainSearch" placeholder="搜事件类型 / 操作人 / 对象ID" oninput="renderChain()" style="max-width:240px">
+      </div>
+      <div class="table-wrap"><table class="table" id="chainTable"></table></div>
+      <p class="pc-note" id="chainGovernance"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-header"><h3>按考生查看原有服务端可信时间线（含风险评分与人工复核裁定）</h3></div>
+    <div class="card-body">
+      <div class="filter-bar">
+        <select class="input" id="examSel" onchange="loadCandidates()" style="max-width:240px"></select>
+        <select class="input" id="studentSel" onchange="loadAudit()" style="max-width:240px"></select>
+        <button class="btn btn-primary btn-sm" onclick="loadAudit()">查询该考生全链路</button>
+      </div>
+      <div id="auditContent"><div class="empty">请选择考试与考生</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 证据访问审批 -->
+<section id="tab-evidence" style="display:none">
+  <div class="card">
+    <div class="card-header"><h3>证据访问审批（申请—审批—限时访问—水印—留痕）</h3>
+      <button class="btn btn-secondary btn-sm" onclick="openEvidenceApply()">发起证据访问申请</button>
+    </div>
+    <div class="card-body">
+      <div class="table-wrap"><table class="table" id="evidenceTable"></table></div>
+      <p class="pc-note">高敏画面不是老师随便点开：需填写关联异常/申诉理由，由主考或管理员审批，限时访问并强制水印，默认禁止下载；访问与导出行为均写入只追加哈希链，仅存证据引用 ID 与定位信息，不存大段人脸或视频。</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-header"><h3>证据访问记录（谁申请、谁批准、看了哪段、看了多久、是否下载）</h3></div>
+    <div class="card-body"><div class="table-wrap"><table class="table" id="evidenceLogTable"></table></div></div>
+  </div>
+</section>
+
+<!-- ④ 告知确认与申诉 -->
+<section id="tab-consents" style="display:none">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><h3>考前告知与知情同意确认（版本 / 时间 / 是否勾选 / 是否撤回）</h3>
+        <button class="btn btn-secondary btn-sm" onclick="showCandidatePreview()">考生视角预览</button>
+      </div>
+      <div class="card-body"><div class="table-wrap"><table class="table" id="consentTable"></table></div>
+        <p class="pc-note">告知版本 CONSENT-v3.3：记录确认动作与服务端确认时间、可撤回方式及替代核验方式。非必要采集可随时撤回；考试必需项撤回会说明影响并提供人工证件核验等替代通道，不简单一刀切。</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>考生申诉与人工复核裁定</h3></div>
+      <div class="card-body"><div class="table-wrap"><table class="table" id="appealTable"></table></div>
+        <p class="pc-note">考生可在考后看到被标记的类型、时间与说明并提交复核；规则/模型只标记「疑似异常」，最终由复核教师裁定，裁定结果写入审计事件流。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ⑤ 策略变更与到期清理 -->
+<section id="tab-changes" style="display:none">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><h3>策略变更审批（填原因 → 审批 → 生效）</h3></div>
+      <div class="card-body"><div class="table-wrap"><table class="table" id="changeTable"></table></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>到期清理与争议冻结（含清理留痕）</h3></div>
+      <div class="card-body"><div class="table-wrap"><table class="table" id="retentionTable"></table></div>
+        <p class="pc-note">到期自动删除/匿名化；存在申诉、调查时依法冻结，结束后重新计时。冻结状态下禁止提前清理，执行清理会写入只追加审计链。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 </main></div></div>
 <script src="../js/common.js?v=3.0"></script>
 <script>
-let candidates = [], policies = [];
-function maskIp(ip) {
-    if (!ip) return '-';
-    const parts = String(ip).split('.');
-    return parts.length === 4 ? parts[0] + '.' + parts[1] + '.*.*' : String(ip).replace(/(\d{1,3})\.\d{1,3}$/, '$1.*');
+let D = {};
+let curTab = 'inventory';
+const STATUS_LABEL = {
+    ACTIVE:'生效中', PENDING:'待审批', DRAFT:'草稿', FROZEN:'已冻结',
+    CLEARED:'已清理', ANONYMIZED:'已匿名化', DISABLED:'已停用',
+    APPROVED:'已批准', REJECTED:'已驳回', EXPIRED:'已过期', REVIEWING:'复核中',
+    ACCEPTED:'已撤销预警', SUCCESS:'成功', DENIED:'已拒绝', FAILED:'失败'
+};
+function badge(st){ const s=String(st||'-'); return '<span class="pc-status st-' + esc(s) + '">' + esc(STATUS_LABEL[s]||s) + '</span>'; }
+function tag(v, cls){ return '<span class="badge ' + (cls||'badge-muted') + '">' + esc(v) + '</span>'; }
+function short(s, n){ s = esc(s || '-'); return s.length > n ? s.slice(0,n) + '…' : s; }
+function switchTab(tab){
+    curTab = tab;
+    document.querySelectorAll('.pc-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    ['inventory','chain','evidence','consents','changes'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = t === tab ? '' : 'none';
+    });
 }
-function maskFp(fp) {
-    if (!fp) return '-';
-    const s = String(fp);
-    return s.length <= 10 ? s.slice(0, 4) + '***' : s.slice(0, 10) + '…';
+document.getElementById('pcTabs').addEventListener('click', e => {
+    const b = e.target.closest('.pc-tab'); if (b) switchTab(b.dataset.tab);
+});
+document.getElementById('flowBar').addEventListener('click', e => {
+    const b = e.target.closest('.flow-step'); if (b) switchTab(b.dataset.tab);
+});
+
+function renderOverview(){
+    const o = D.overview || {};
+    const cards = [
+        ['当前考试策略版本', o.policyVersion || '-', '数据处理清单与告知文案版本'],
+        ['生效中的数据类型', (o.activeDataTypes || 0) + ' 类', '最小采集 · 按考试配置'],
+        ['待审批策略 / 证据', (o.pendingPolicyChanges || 0) + ' / ' + (o.pendingEvidenceRequests || 0), '变更与证据访问均需审批'],
+        ['待复核异常 / 申诉', (o.pendingReviewMarks || 0) + ' / ' + (o.pendingAppeals || 0), '规则仅标记，人工裁定'],
+        ['30天内即将到期', (o.expiringSoon || 0) + ' 项', '争议冻结，结束后重新计时'],
+        ['审计链完整性', (o.chain && o.chain.ok ? '校验通过 ' : '异常 ') + ((o.chain && o.chain.valid) || 0) + '/' + ((o.chain && o.chain.total) || 0), 'SHA-256 只追加哈希链']
+    ];
+    document.getElementById('overviewCards').innerHTML = cards.map(([l,v,s]) =>
+        '<div class="kpi-card"><div class="stat-label">' + esc(l) + '</div><div class="stat-value" style="font-size:19px">' + esc(v)
+        + '</div><div style="font-size:11px;color:#64748b">' + esc(s) + '</div></div>').join('');
+    document.getElementById('cntInventory').textContent = '(' + (D.inventory||[]).length + ')';
+    document.getElementById('cntChain').textContent = '(' + (D.chain||[]).length + ')';
+    document.getElementById('cntEvidence').textContent = '(' + (D.evidenceRequests||[]).filter(x=>x.status==='PENDING').length + ')';
+    document.getElementById('cntConsents').textContent = '(' + (D.consents||[]).length + '/' + (D.appeals||[]).length + ')';
+    document.getElementById('cntChanges').textContent = '(' + (D.policyChanges||[]).filter(x=>x.status==='PENDING').length + '/' + (D.retentionTasks||[]).length + ')';
 }
-async function loadCandidates() {
+
+function renderInventory(){
+    const rows = D.inventory || [];
+    document.getElementById('inventoryTable').innerHTML =
+        '<thead><tr><th style="width:140px">数据类别</th><th style="width:170px">开启条件</th><th style="width:150px">处理目的</th>'
+        + '<th style="width:160px">保存期限</th><th style="width:190px">脱敏规则</th><th style="width:90px">状态</th><th style="width:215px">操作</th></tr></thead><tbody>'
+        + rows.map((p,i) => {
+            const base = p.retention_base_days > 0 ? ('基础 ' + p.retention_base_days + ' 天') : '不落盘 / 不长期保存';
+            return '<tr><td><b>' + esc(p.data_category) + '</b><div class="pc-sub">' + esc(p.data_key) + ' · ' + esc(p.version) + '</div></td>'
+              + '<td>' + short(p.enable_condition, 42) + '</td>'
+              + '<td>' + short(p.purpose, 30) + '</td>'
+              + '<td>' + base + '<div class="pc-sub">争议冻结：结束后重新计时</div></td>'
+              + '<td>' + short(p.masking_rule, 40) + '</td>'
+              + '<td>' + badge(p.status) + '</td>'
+              + '<td><button class="btn btn-secondary pc-btn-xs" onclick="toggleDetail(' + i + ')">展开详情</button> '
+              + '<button class="btn btn-secondary pc-btn-xs" onclick="openChange(\'' + esc(p.data_key) + '\')">申请变更</button> '
+              + '<button class="btn btn-secondary pc-btn-xs" onclick="switchTab(\'consents\')">告知/申诉</button></td></tr>'
+              + '<tr class="pc-detail-row" id="invDetail' + i + '" style="display:none"><td colspan="7"><div class="pc-kv">'
+              + kv('实际采集内容', p.collect_fields)
+              + kv('必要性说明与更轻替代', p.necessity)
+              + kv('法律或制度依据', p.legal_basis)
+              + kv('保存期限与争议冻结规则', base + '；' + p.retention_dispute_rule)
+              + kv('存储位置与加密', p.storage_location + (p.encryption ? '；' + p.encryption : ''))
+              + kv('脱敏规则', p.masking_rule)
+              + kv('可访问角色（分级授权）', p.access_roles)
+              + kv('审批要求', p.approval_requirement)
+              + kv('告知与同意（版本 ' + esc(p.consent_version) + '）', p.consent_text)
+              + kv('撤回方式与替代核验通道', p.alternative_channel || '非必要采集可撤回；考试必需项撤回将说明影响并采用人工证件核验 / 人工巡考 + 轨迹核验替代')
+              + kv('当前策略开关', (p.policy_enabled == 1 ? '允许按考试配置启用' : '默认关闭 / 需单独授权') + '；' + p.enable_condition)
+              + kv('状态与最近变更', STATUS_LABEL[p.status] + ' · ' + p.version + (p.change_reason ? '；' + p.change_reason : ''))
+              + '</div></td></tr>';
+        }).join('') + '</tbody>';
+}
+function kv(k,v){ return '<div><b>' + esc(k) + '</b>' + esc(v || '-') + '</div>'; }
+function toggleDetail(i){
+    const r = document.getElementById('invDetail' + i);
+    r.style.display = r.style.display === 'none' ? '' : 'none';
+}
+
+const PRE_ACTIONS = ['ADMIT_VERIFY','VERIFY','ADMIT','LOGIN','CONSENT_CONFIRM','CONSENT_WITHDRAW','PAPER_ISSUE'];
+const DURING_ACTIONS = ['HEARTBEAT','HEARTBEAT_LOSS','DEVICE_SWITCH','VIOLATION','BLUR','LEAVE','SUBMIT','RESUME','TEACHER_CAPTURE','FORCE_SUBMIT','EVIDENCE_ACCESS'];
+const POST_ACTIONS = ['MANUAL_REVIEW_CONCLUSION','APPEAL_SUBMIT','APPEAL_REVIEW','EVIDENCE_REQUEST','EVIDENCE_APPROVED','EVIDENCE_REJECTED','EVIDENCE_DOWNLOAD','ARCHIVE'];
+function phaseOf(a){
+    if (PRE_ACTIONS.includes(a)) return 'PRE';
+    if (DURING_ACTIONS.includes(a)) return 'DURING';
+    if (POST_ACTIONS.includes(a)) return 'POST';
+    return 'ADMIN';
+}
+const PHASE_NAME = {PRE:'考前',DURING:'考中',POST:'考后',ADMIN:'管理动作'};
+function renderChain(){
+    const phase = document.getElementById('phaseSel').value;
+    const risk = document.getElementById('riskSel').value;
+    const q = (document.getElementById('chainSearch').value || '').toLowerCase();
+    const rows = (D.chain||[]).filter(r =>
+        (phase==='ALL' || phaseOf(r.action_type)===phase)
+        && (risk==='-1' || Number(r.risk_level)===Number(risk))
+        && (!q || (r.action_type+' '+r.operator+' '+r.object_id+' '+r.after_summary).toLowerCase().includes(q)));
+    document.getElementById('chainTable').innerHTML =
+        '<thead><tr><th style="width:135px">事件ID / 服务端可信时间</th><th style="width:115px">考试 / 考生(脱敏)</th>'
+        + '<th style="width:130px">操作人 / 角色</th><th style="width:140px">IP / 设备指纹(脱敏)</th>'
+        + '<th style="width:150px">动作 / 阶段</th><th>对象与变更前后摘要</th>'
+        + '<th style="width:105px">结果 / 风险</th><th style="width:130px">证据引用 / 哈希链</th></tr></thead><tbody>'
+        + (rows.length ? rows.map(r =>
+            '<tr><td class="pc-hash"><b>' + esc(r.event_id) + '</b><div>' + fmt(r.server_time) + '</div></td>'
+            + '<td>' + esc(r.exam_id || '-') + ' / ' + esc(r.student_id_masked || '-') + '</td>'
+            + '<td>' + esc(r.operator) + '<div class="pc-sub">' + esc(r.role) + '</div></td>'
+            + '<td class="pc-hash">' + esc(r.ip_masked || '-') + '<div>' + esc(r.device_fp_masked || '-') + '</div></td>'
+            + '<td><b>' + esc(r.action_type) + '</b><div class="pc-sub">' + PHASE_NAME[phaseOf(r.action_type)] + ' · ' + esc(r.object_type) + '</div></td>'
+            + '<td><div style="font-size:12px">' + (r.before_summary ? '前：' + short(r.before_summary,70) + '<br>' : '')
+            + '后：' + short(r.after_summary, 110) + '</div><div class="pc-sub">对象ID：' + esc(r.object_id || '-') + '</div></td>'
+            + '<td>' + badge(r.result) + ' <span class="badge ' + (r.risk_level>=2?'badge-warning':'badge-muted') + '">风险' + r.risk_level + '</span></td>'
+            + '<td class="pc-hash">' + short(r.evidence_ref_id || '-', 20) + '<div title="SHA-256 哈希链值">' + esc(String(r.hash_value||'').slice(0,14)) + '…</div></td></tr>'
+          ).join('') : '<tr><td colspan="8" class="empty">当前筛选条件下暂无审计事件</td></tr>') + '</tbody>';
+    const g = D.governance || {};
+    document.getElementById('chainGovernance').textContent =
+        '技术边界：' + (g.appendOnly || '') + '；' + (g.separateStore || '') + '；' + (g.noRawBiometrics || '');
+}
+async function verifyChain(){
+    const d = await api('/api/admin/privacyCenter', { action:'verifyChain' });
+    const c = d || {};
+    toast(c.ok ? ('哈希链校验通过：' + c.valid + '/' + c.total + ' 条完整') : ('发现 ' + c.broken + ' 条异常'), c.ok ? 'success' : 'error');
+    D.overview.chain = c; renderOverview();
+}
+
+function renderEvidence(){
+    document.getElementById('evidenceTable').innerHTML =
+        '<thead><tr><th>编号 / 申请时间</th><th>考试 / 考生(脱敏)</th><th>证据类型与引用</th><th>申请人与理由</th>'
+        + '<th>审批</th><th>状态</th><th>访问时长/下载</th><th style="width:230px">操作</th></tr></thead><tbody>'
+        + ((D.evidenceRequests||[]).length ? D.evidenceRequests.map(r =>
+            '<tr><td>#' + r.id + '<div class="pc-sub">' + fmt(r.create_time) + '</div></td>'
+            + '<td>' + esc(r.exam_name || r.exam_id) + '<div class="pc-sub">' + esc(r.student_id_masked || '-') + ' ' + esc(r.real_name_masked || '') + '</div></td>'
+            + '<td>' + esc(r.evidence_type) + '<div class="pc-sub">' + short(r.evidence_ref_id || '-', 26) + '</div></td>'
+            + '<td>' + esc(r.applicant_name || '-') + '<div class="pc-sub">' + short(r.reason, 48) + '</div></td>'
+            + '<td>' + (r.approver_name ? esc(r.approver_name) + '<div class="pc-sub">' + short(r.approve_comment,26) + '</div>' : '<span style="color:#94a3b8">待审批</span>') + '</td>'
+            + '<td>' + badge(r.status) + (r.watermark==1?'<div class="pc-sub">强制水印</div>':'') + '</td>'
+            + '<td>' + (r.view_duration_sec||0) + ' 秒 / ' + (r.download_count||0) + ' 次<div class="pc-sub">限时' + (r.valid_minutes||30) + '分</div></td>'
+            + '<td>' + (r.status==='PENDING'
+                ? '<button class="btn btn-primary pc-btn-xs" onclick="approveEvidence(' + r.id + ',\'APPROVED\')">批准</button> '
+                  + '<button class="btn btn-secondary pc-btn-xs" onclick="approveEvidence(' + r.id + ',\'REJECTED\')">驳回</button>'
+                : (r.status==='APPROVED'
+                    ? '<button class="btn btn-primary pc-btn-xs" onclick="accessEvidence(' + r.id + ')">限时查看</button> '
+                      + '<button class="btn btn-secondary pc-btn-xs" onclick="downloadEvidence(' + r.id + ',' + (r.allow_download||0) + ')">导出</button>'
+                    : '<span style="color:#94a3b8">已结束</span>'))
+            + '</td></tr>').join('') : '<tr><td colspan="8" class="empty">暂无证据访问申请</td></tr>') + '</tbody>';
+    document.getElementById('evidenceLogTable').innerHTML =
+        '<thead><tr><th>服务端时间</th><th>操作人 / 角色</th><th>动作</th><th>对象 / 证据引用</th><th>访问明细（限时·水印·下载）</th><th>结果</th><th>哈希链</th></tr></thead><tbody>'
+        + ((D.evidenceAccessLogs||[]).length ? D.evidenceAccessLogs.map(l =>
+            '<tr><td>' + fmt(l.server_time) + '</td><td>' + esc(l.operator) + '<div class="pc-sub">' + esc(l.role) + '</div></td>'
+            + '<td><b>' + esc(l.action_type) + '</b></td><td>' + esc(l.object_id || '-') + '<div class="pc-sub">' + short(l.evidence_ref_id || '-', 24) + '</div></td>'
+            + '<td>' + short(l.after_summary, 78) + '</td><td>' + badge(l.result) + '</td>'
+            + '<td class="pc-hash">' + esc(String(l.hash_value||'').slice(0,12)) + '…</td></tr>'
+          ).join('') : '<tr><td colspan="7" class="empty">暂无证据访问记录</td></tr>') + '</tbody>';
+}
+async function approveEvidence(id, decision){
+    const comment = prompt('审批意见（' + (decision==='APPROVED'?'批准后限时30分钟、强制水印、默认禁止下载':'驳回理由') + '）：', decision==='APPROVED'?'关联疑似异常，同意限时查阅':'材料不足，请补充异常编号');
+    if (comment===null) return;
+    await api('/api/admin/privacyCenter', { action:'approveEvidence', id:id, decision:decision, approveComment:comment, validMinutes:30, allowDownload:0 });
+    toast(decision==='APPROVED'?'已批准（限时+水印+留痕）':'已驳回并留痕'); await loadAll();
+}
+async function accessEvidence(id){
+    const d = await api('/api/admin/privacyCenter', { action:'accessEvidence', id:id, durationSec:30 });
+    showModal('<div class="modal-header"><h3>证据限时查看（带水印）</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+      + '<div class="modal-body"><div class="pc-note">' + esc(d.watermark) + '</div>'
+      + '<p style="font-size:13px">证据引用：<b>' + esc(d.evidenceRefId||'-') + '</b>；类型：' + esc(d.evidenceType)
+      + '；剩余有效时间约 ' + d.remainingMinutes + ' 分钟。</p>'
+      + '<div style="border:1px dashed #94a3b8;border-radius:8px;padding:36px;text-align:center;color:#64748b;background:#f8fafc">'
+      + '<div style="font-size:14px;font-weight:700;color:#0f172a">原始证据按分级授权原则不在此页直接铺开</div>'
+      + '<div style="font-size:12px;margin-top:6px">页面只展示证据引用 ID、定位信息与操作人水印；本次访问（30 秒）已写入只追加审计链</div></div>'
+      + '<p style="font-size:12px;color:#475569;margin-top:10px">下载权限：' + (d.allowDownload?'审批允许（导出留痕）':'默认禁止') + '</p></div>'
+      + '<div class="modal-footer"><button class="btn btn-primary" onclick="hideModal()">关闭并记录离开</button></div>');
+    await loadAll();
+}
+async function downloadEvidence(id, allow){
+    try {
+        await api('/api/admin/privacyCenter', { action:'downloadEvidence', id:id });
+        toast('导出行为已写入审计链');
+    } catch (e) { toast(e.message || '默认禁止下载，需审批明确允许', 'error'); }
+    await loadAll();
+}
+function openEvidenceApply(){
+    const opts = (D.inventory||[]).filter(p=>['TEACHER_CAPTURE','CAMERA_FALLBACK','RAW_SNAPSHOT'].includes(p.data_key));
+    showModal('<div class="modal-header"><h3>发起证据访问申请</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+      + '<form id="evForm"><div class="modal-body">'
+      + '<div class="form-row"><div class="form-group"><label>考试</label><select class="input" name="examId" id="evExam"></select></div>'
+      + '<div class="form-group"><label>考生编号</label><input class="input" name="studentId" type="number" min="1" required></div></div>'
+      + '<div class="form-row"><div class="form-group"><label>证据类型</label><select class="input" name="evidenceType">'
+      + opts.map(o=>'<option value="'+esc(o.data_key)+'">'+esc(o.data_category)+'</option>').join('') + '</select></div>'
+      + '<div class="form-group"><label>证据引用ID（可选）</label><input class="input" name="evidenceRefId" placeholder="CAPTURE:... / APPEAL:..."></div></div>'
+      + '<div class="form-group"><label>申请理由（关联异常编号或申诉编号）</label><textarea class="textarea" name="reason" required minlength="4" placeholder="例如：关联疑似异常#12，需人工复核老师端抓拍"></textarea></div>'
+      + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
+      + '<button class="btn btn-primary" type="submit">提交审批</button></div></form>');
+    document.getElementById('evExam').innerHTML = (D.exams||[]).map(e=>'<option value="'+e.id+'">'+esc(e.exam_name)+'</option>').join('');
+    document.getElementById('evForm').onsubmit = async function(e){
+        e.preventDefault(); const f = new FormData(e.target); const b = {};
+        f.forEach((v,k)=>b[k]=v);
+        await api('/api/admin/privacyCenter', Object.assign({action:'applyEvidence'}, b));
+        hideModal(); toast('已提交，待主考/管理员审批'); await loadAll();
+    };
+}
+
+function renderConsents(){
+    document.getElementById('consentTable').innerHTML =
+        '<thead><tr><th>考生(脱敏)</th><th>考试</th><th>告知版本</th><th>勾选</th><th>确认时间</th><th>撤回</th><th>替代核验通道</th></tr></thead><tbody>'
+        + ((D.consents||[]).length ? D.consents.map(r =>
+            '<tr><td>' + esc(r.real_name_masked || '-') + ' <span class="pc-sub">' + esc(r.student_id_masked || '-') + '</span></td>'
+            + '<td>' + esc(r.exam_name || r.exam_id) + '</td><td>' + esc(r.consent_version) + '</td>'
+            + '<td>' + (Number(r.checked)===1 ? tag('已勾选确认','badge-success') : tag('未勾选','badge-muted')) + '</td>'
+            + '<td>' + fmt(r.confirm_time) + '</td>'
+            + '<td>' + (r.withdraw_time ? tag('已撤回','badge-danger') + '<div class="pc-sub">' + short(r.withdraw_reason,24) + '</div>' : '-') + '</td>'
+            + '<td>' + short(r.alternative_channel, 42) + '</td></tr>'
+          ).join('') : '<tr><td colspan="7" class="empty">暂无考前确认记录（考生进入考试勾选后写入）</td></tr>') + '</tbody>';
+    document.getElementById('appealTable').innerHTML =
+        '<thead><tr><th>编号 / 考生(脱敏)</th><th>疑似异常标记</th><th>考生申诉理由</th><th>状态</th><th>人工复核意见</th><th style="width:80px">操作</th></tr></thead><tbody>'
+        + ((D.appeals||[]).length ? D.appeals.map(r =>
+            '<tr><td>#' + r.id + ' ' + esc(r.real_name_masked || '-') + '<div class="pc-sub">' + esc(r.student_id_masked || '-') + ' · ' + esc(r.exam_name || r.exam_id) + '</div></td>'
+            + '<td>' + esc(r.mark_type || '-') + '<div class="pc-sub">' + fmt(r.mark_time) + '</div></td>'
+            + '<td>' + short(r.appeal_reason, 70) + '</td><td>' + badge(r.status) + '</td>'
+            + '<td>' + short(r.review_result || '-', 60) + '<div class="pc-sub">' + esc(r.reviewer_name || '') + '</div></td>'
+            + '<td>' + (['PENDING','REVIEWING'].includes(r.status) ? '<button class="btn btn-primary pc-btn-xs" onclick="resolveAppeal(' + r.id + ')">复核</button>' : '-') + '</td></tr>'
+          ).join('') : '<tr><td colspan="6" class="empty">暂无考生申诉</td></tr>') + '</tbody>';
+}
+async function resolveAppeal(id){
+    const res = prompt('人工复核裁定（ACCEPTED 撤销预警 / REJECTED 维持预警）及理由：', 'ACCEPTED：经核实为机房断电导致心跳缺口，撤销疑似异常预警');
+    if (!res) return;
+    const decision = res.startsWith('REJECTED') ? 'REJECTED' : 'ACCEPTED';
+    await api('/api/admin/privacyCenter', { action:'resolveAppeal', id:id, decision:decision, reviewResult:res });
+    toast('人工复核意见已归档并写入审计链'); await loadAll();
+}
+
+function renderChanges(){
+    document.getElementById('changeTable').innerHTML =
+        '<thead><tr><th>编号 / 类别</th><th>变更类型</th><th>变更前 → 后</th><th>申请人 / 原因</th><th>状态</th><th style="width:130px">操作</th></tr></thead><tbody>'
+        + ((D.policyChanges||[]).length ? D.policyChanges.map(r =>
+            '<tr><td>#' + r.id + '<div class="pc-sub">' + esc(r.data_key) + '</div></td>'
+            + '<td>' + esc(r.change_type) + '</td>'
+            + '<td>' + short(r.before_summary, 32) + '<br>→ ' + short(r.after_summary, 36) + '</td>'
+            + '<td>' + esc(r.applicant_name || '-') + '<div class="pc-sub">' + short(r.reason, 44) + '</div></td>'
+            + '<td>' + badge(r.status) + '</td>'
+            + '<td>' + (r.status==='PENDING'
+                ? '<button class="btn btn-primary pc-btn-xs" onclick="approveChange(' + r.id + ',\'APPROVED\')">批准</button> '
+                  + '<button class="btn btn-secondary pc-btn-xs" onclick="approveChange(' + r.id + ',\'REJECTED\')">驳回</button>'
+                : '<span class="pc-sub">' + fmt(r.approve_time) + '</span>') + '</td></tr>'
+          ).join('') : '<tr><td colspan="6" class="empty">暂无策略变更申请；点击清单中「申请变更」发起</td></tr>') + '</tbody>';
+    document.getElementById('retentionTable').innerHTML =
+        '<thead><tr><th>清理范围</th><th>计划到期日</th><th>规则</th><th>状态</th><th>执行留痕</th><th style="width:190px">操作</th></tr></thead><tbody>'
+        + ((D.retentionTasks||[]).length ? D.retentionTasks.map(r =>
+            '<tr><td>' + short(r.scope_desc, 40) + '<div class="pc-sub">' + esc(r.data_key) + '</div></td>'
+            + '<td>' + fmt(r.plan_date) + '</td><td>' + short(r.rule_desc, 46) + '</td><td>' + badge(r.status) + '</td>'
+            + '<td>' + short(r.cleanup_note || '-', 40) + '</td>'
+            + '<td>' + (r.status==='FROZEN'
+                ? '<button class="btn btn-secondary pc-btn-xs" onclick="unfreezeTask(' + r.id + ')">解冻并重计时</button>'
+                : (r.status==='PENDING'
+                    ? '<button class="btn btn-secondary pc-btn-xs" onclick="freezeTask(' + r.id + ')">争议冻结</button> '
+                      + '<button class="btn btn-primary pc-btn-xs" onclick="runCleanup(' + r.id + ')">执行到期清理</button>'
+                    : '<span class="pc-sub">已留痕</span>')) + '</td></tr>'
+          ).join('') : '<tr><td colspan="6" class="empty">暂无清理任务</td></tr>') + '</tbody>';
+}
+async function approveChange(id, decision){
+    const c = prompt('审批意见（' + STATUS_LABEL[decision] + '）：', decision==='APPROVED'?'符合最小采集与考务需要，同意发布':'不符合必要性要求，驳回');
+    if (c===null) return;
+    await api('/api/admin/privacyCenter', { action:'approvePolicyChange', id:id, decision:decision, approveComment:c });
+    toast('变更审批完成：' + STATUS_LABEL[decision]); await loadAll();
+}
+function openChange(key){
+    const p = (D.inventory||[]).find(x=>x.data_key===key); if (!p) return;
+    showModal('<div class="modal-header"><h3>申请变更：' + esc(p.data_category) + '</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+      + '<form id="chgForm"><div class="modal-body">'
+      + '<div class="pc-note">变更采集范围、留存周期等不能直接生效，必须填写原因并经审批后发布；审批与生效均写入只追加审计链。</div>'
+      + '<div class="form-row"><div class="form-group"><label>变更项</label><select class="input" name="changeType" id="chgType">'
+      + [['RETENTION','保存期限(天)'],['STATUS','状态'],['SCOPE','实际采集内容'],['MASKING','脱敏规则'],['ENABLE','是否启用(0/1)'],['CONSENT','告知文案']]
+        .map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('') + '</select></div>'
+      + '<div class="form-group"><label>变更后内容</label><input class="input" name="afterValue" id="chgVal" required placeholder="例如：60"></div></div>'
+      + '<div class="form-group"><label>变更原因（必填，不少于4字）</label><textarea class="textarea" name="reason" required minlength="4" placeholder="说明必要性、更轻替代方案与影响评估"></textarea></div>'
+      + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
+      + '<button class="btn btn-primary" type="submit">提交审批</button></div></form>');
+    const defaults = {RETENTION:String(p.retention_base_days),STATUS:p.status,SCOPE:p.collect_fields,MASKING:p.masking_rule,ENABLE:String(p.policy_enabled),CONSENT:p.consent_text};
+    const setVal = () => document.getElementById('chgVal').value = defaults[document.getElementById('chgType').value] || '';
+    document.getElementById('chgType').onchange = setVal; setVal();
+    document.getElementById('chgForm').onsubmit = async function(e){
+        e.preventDefault(); const f = new FormData(e.target); const b = {action:'requestPolicyChange',dataKey:key};
+        f.forEach((v,k)=>b[k]=v);
+        await api('/api/admin/privacyCenter', b); hideModal(); toast('变更申请已提交，待审批'); await loadAll();
+    };
+}
+async function freezeTask(id){
+    const r = prompt('争议/调查冻结原因（冻结期间禁止清理，结束后重新计时）：', '存在成绩申诉，依法冻结相关证据');
+    if (!r) return;
+    await api('/api/admin/privacyCenter', { action:'freezeRetention', id:id, reason:r });
+    toast('已冻结并留痕'); await loadAll();
+}
+async function unfreezeTask(id){
+    await api('/api/admin/privacyCenter', { action:'unfreezeRetention', id:id });
+    toast('已解冻并重新计时'); await loadAll();
+}
+async function runCleanup(id){
+    await api('/api/admin/privacyCenter', { action:'executeRetention', id:id });
+    toast('到期清理完成，已写入审计链'); await loadAll();
+}
+
+function showCandidatePreview(){
+    const items = (D.inventory||[]).filter(p=>p.consent_version);
+    showModal('<div class="modal-header"><h3>考生视角预览 · 考前知情告知（CONSENT-v3.3）</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+      + '<div class="modal-body"><div class="pc-consent-box">'
+      + '<div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:12px;color:#1e3a8a;margin-bottom:8px">'
+      + '<b>考前告知：</b>本场考试不做人脸识别。考前核验仅使用账号、姓名、学号与考点批次信息；实时屏幕共享为单独授权项，默认关闭、默认不自动落盘，您可随时停止或撤回，撤回后改用人工巡考与考试轨迹核验。规则仅作「疑似异常」预警，最终认定由人工复核，您可在考后查看标记并提交申诉。</div>'
+      + items.map(p => '<div class="pc-consent-item"><h4>' + esc(p.data_category) + ' <span class="badge ' + (p.policy_enabled==1?'badge-info':'badge-muted') + '">'
+        + (p.policy_enabled==1?'按考试配置':'默认关闭/需单独授权') + '</span></h4>'
+        + '<p>' + esc(p.consent_text) + '</p>'
+        + '<p style="color:#64748b">开启条件：' + esc(p.enable_condition) + ' ｜ 保存：' + (p.retention_base_days>0?('基础'+p.retention_base_days+'天'):'不落盘/不长期保存')
+        + '；争议冻结结束后重新计时 ｜ 替代通道：' + esc(p.alternative_channel||'人工证件核验 / 人工巡考 + 轨迹核验') + '</p></div>').join('')
+      + '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:12.5px;background:#f8fafc;padding:10px;border-radius:6px">'
+      + '<input type="checkbox" checked disabled style="margin-top:3px"><span>我已阅读并知悉以上数据处理说明，勾选确认将记录告知版本、服务端确认时间与脱敏 IP，作为考前知情留痕。非必要采集可随时撤回；考试必需项撤回后需采用人工证件核验等替代方式。</span></label>'
+      + '</div></div><div class="modal-footer"><button class="btn btn-primary" onclick="hideModal()">我知道了</button></div>');
+}
+
+async function loadCandidates(){
     const examId = document.getElementById('examSel').value;
     if (!examId) return;
-    const d = await api('/api/admin/candidates', { examId: examId }, 'GET');
-    candidates = d.list || [];
-    document.getElementById('studentSel').innerHTML = candidates.map(c =>
+    const d = await api('/api/admin/candidates', { examId:examId }, 'GET');
+    const list = d.list || [];
+    document.getElementById('studentSel').innerHTML = list.map(c =>
         '<option value="' + c.studentId + '">' + esc(c.realName || c.username) + '（' + esc(c.username)
         + ' · 批次' + c.batchNo + ' · 风险' + c.riskLevel + '）</option>').join('');
     await loadAudit();
 }
-async function loadAudit() {
+async function loadAudit(){
     const examId = document.getElementById('examSel').value;
     const studentId = document.getElementById('studentSel').value;
     if (!examId || !studentId) return;
-    const d = await api('/api/admin/audit', { examId: examId, studentId: studentId }, 'GET');
+    const d = await api('/api/admin/audit', { examId:examId, studentId:studentId }, 'GET');
     const cand = (d.candidate || [])[0] || {}, score = (d.score || [])[0] || {}, risk = d.risk || {};
     const timeline = d.timeline || [];
     let html = '<div class="kpi-grid">'
         + [['核验状态', ['未核验','实名通过','人脸通过','环境通过','人工复核通过'][cand.verify_status || 0]],
-           ['服务端风险', risk.levelName || '正常（' + risk.score + ' 分）'],
+           ['服务端风险（仅预警）', risk.levelName || '正常（' + risk.score + ' 分）'],
            ['违规 / 心跳缺口', risk.violations + ' / ' + risk.heartbeatLoss],
            ['答题事件编辑', (d.answerEvents || []).reduce((a, b) => a + Number(b.edits || 0), 0) + ' 次']]
         .map(([l, v]) => '<div class="kpi-card"><div class="stat-label">' + l + '</div><div class="stat-value" style="font-size:18px">' + esc(v) + '</div></div>').join('')
         + '</div>'
-        + '<div class="grid-2"><div class="card"><div class="card-header"><h3>全链路时间线（服务端可信留痕）</h3></div><div class="card-body"><div class="timeline">'
-        + (timeline.length ? timeline.map(e => '<div class="timeline-item' + (e.risk_level >= 2 ? ' risk' : '') + '">'
+        + '<div class="grid-2"><div class="card"><div class="card-header"><h3>服务端可信时间线（脱敏展示）</h3></div><div class="card-body"><div class="pc-timeline">'
+        + (timeline.length ? timeline.map(e => '<div class="pc-timeline-item' + (e.risk_level >= 2 ? ' risk' : '') + '">'
             + '<b>' + esc(e.event_type) + '</b> <span class="badge ' + (e.risk_level >= 2 ? 'badge-warning' : 'badge-muted') + '">'
             + esc(e.source) + ' · 风险' + e.risk_level + '</span> <span style="color:#64748b">' + fmt(e.create_time) + '</span>'
             + '<div style="color:#475569;margin-top:3px">' + esc(e.detail) + '</div>'
-            + '<div style="font-size:11px;color:#94a3b8">指纹 ' + esc(maskFp(e.device_fp))
-            + ' · IP ' + esc(maskIp(e.ip)) + '（脱敏展示） · 处置 ' + esc(e.action) + '</div></div>').join('')
+            + '<div style="font-size:11px;color:#94a3b8">指纹 ' + esc(String(e.device_fp||'').slice(0,8)) + '… · IP '
+            + esc(String(e.ip||'').split('.').slice(0,2).join('.') + '.*.*') + ' · 处置 ' + esc(e.action) + '</div></div>').join('')
             : '<div class="empty">暂无留痕</div>') + '</div></div></div>'
         + '<div><div class="card"><div class="card-header"><h3>人工复核裁定</h3></div><div class="card-body">'
-        + '<p style="font-size:13px;color:#475569">风险分级由服务端规则加权计算，仅用于预警与人工复核输入，不直接由程序判定作弊。复核结论将作为服务端审计事件（MANUAL_REVIEW_CONCLUSION）留痕。</p>'
+        + '<p style="font-size:13px;color:#475569">风险分级由服务端规则加权计算，仅用于预警与人工复核输入，不直接由程序判定作弊。复核结论将写入审计事件流与哈希链（MANUAL_REVIEW_CONCLUSION）。</p>'
         + '<div class="form-group"><label>复核结论</label><textarea class="textarea" id="conclusion" placeholder="例如：心跳缺口由机房断电导致，经核实不构成违规，予以撤销预警"></textarea></div>'
         + '<button class="btn btn-primary btn-sm" onclick="submitConclusion()">归档人工复核结论</button></div></div>'
         + '<div class="card" style="margin-top:14px"><div class="card-header"><h3>考后成绩与争议</h3></div><div class="card-body">'
@@ -91,64 +561,31 @@ async function loadAudit() {
         + '</div></div></div></div>';
     document.getElementById('auditContent').innerHTML = html;
 }
-async function submitConclusion() {
+async function submitConclusion(){
     const conclusion = document.getElementById('conclusion').value.trim();
     if (!conclusion) { toast('请填写复核结论', 'error'); return; }
-    await api('/api/admin/audit', {
-        action: 'resolve', examId: document.getElementById('examSel').value,
-        studentId: document.getElementById('studentSel').value, conclusion: conclusion
-    });
-    toast('人工复核结论已归档'); loadAudit();
+    await api('/api/admin/audit', { action:'resolve', examId:document.getElementById('examSel').value,
+        studentId:document.getElementById('studentSel').value, conclusion:conclusion });
+    toast('人工复核结论已归档'); await loadAll();
 }
-async function loadPolicies() {
-    const d = await api('/api/admin/compliance', {}, 'GET');
-    policies = d.policies || [];
-    const roleName = r => String(r || '').split(',').map(x => ({'1':'管理员','2':'教师','3':'学生'}[x.trim()] || x)).join('、');
-    document.getElementById('policyTable').innerHTML = '<thead><tr><th>策略</th><th>实际采集范围</th><th>留存周期</th><th>脱敏级别</th><th>可访问角色</th><th>知情同意</th><th>操作</th></tr></thead><tbody>'
-        + policies.map(p => '<tr><td><b>' + esc(p.policy_name) + '</b><div style="font-size:11px;color:#94a3b8">' + esc(p.policy_key)
-            + ' · ' + (p.enabled ? '启用' : '停用') + '</div></td>'
-            + '<td>' + esc(p.capture_scope) + '</td><td>' + p.retention_days + ' 天</td><td>' + esc(p.mask_level)
-            + '</td><td>' + esc(roleName(p.access_role)) + '</td><td>' + esc(p.consent_text) + '</td>'
-            + '<td><button class="btn btn-secondary btn-sm" onclick="editPolicy(\'' + p.policy_key + '\')">调整</button> '
-            + '<button class="btn btn-secondary btn-sm" onclick="logAccess(\'' + p.policy_key + '\')">访问留痕</button></td></tr>').join('')
-        + '</tbody>';
-    const logs = d.accessLogs || [];
-    document.getElementById('accessLogTable').innerHTML = '<thead><tr><th>时间</th><th>操作员</th><th>操作</th><th>内容</th><th>IP（脱敏）</th></tr></thead><tbody>'
-        + (logs.length ? logs.map(l => '<tr><td>' + fmt(l.create_time) + '</td><td>' + esc(l.username)
-            + '</td><td>' + esc(l.operation) + '</td><td>' + esc(l.content) + '</td><td>' + esc(maskIp(l.ip))
-            + '</td></tr>').join('') : '<tr><td colspan="5" class="empty">暂无敏感数据访问记录</td></tr>') + '</tbody>';
+
+async function loadAll(){
+    D = await api('/api/admin/privacyCenter', {}, 'GET');
+    renderOverview(); renderInventory(); renderChain(); renderEvidence(); renderConsents(); renderChanges();
+    if (!D.exams) {
+        D.exams = await api('/api/admin/exams', {}, 'GET');
+        document.getElementById('examSel').innerHTML = D.exams.map(e =>
+            '<option value="' + e.id + '">' + esc(e.exam_name) + '</option>').join('');
+        await loadCandidates();
+    }
 }
-function editPolicy(key) {
-    const p = policies.find(x => x.policy_key === key);
-    if (!p) return;
-    showModal('<div class="modal-header"><h3>调整合规策略：' + esc(p.policy_name) + '</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
-        + '<form id="policyForm"><div class="modal-body">'
-        + '<div class="form-group"><label>采集范围</label><textarea class="textarea" name="captureScope">' + esc(p.capture_scope) + '</textarea></div>'
-        + '<div class="form-row"><div class="form-group"><label>留存周期(天，0=不留存)</label><input class="input" name="retentionDays" type="number" value="' + p.retention_days + '"></div>'
-        + '<div class="form-group"><label>脱敏级别</label><select class="input" name="maskLevel">'
-        + ['不脱敏','部分脱敏','全脱敏'].map(v => '<option' + (p.mask_level === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>'
-        + '<div class="form-group"><label>知情同意文本</label><textarea class="textarea" name="consentText">' + esc(p.consent_text) + '</textarea></div>'
-        + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
-        + '<button class="btn btn-primary" type="submit">保存策略</button></div></form>');
-    document.getElementById('policyForm').onsubmit = async function (e) {
-        e.preventDefault();
-        const f = new FormData(e.target); const body = { policyKey: key };
-        f.forEach((v, k) => body[k] = v);
-        await api('/api/admin/compliance', body);
-        hideModal(); toast('合规策略已更新'); loadPolicies();
-    };
-}
-async function logAccess(key) {
-    await api('/api/admin/compliance', { action: 'accessLog', policyKey: key });
-    toast('访问已记入合规审计日志'); loadPolicies();
-}
-(async function () {
-    await initPage('全链路审计与隐私合规', 'audit', 1);
-    const exams = await api('/api/admin/exams', {}, 'GET');
-    document.getElementById('examSel').innerHTML = exams.map(e =>
-        '<option value="' + e.id + '">' + esc(e.exam_name) + '</option>').join('');
-    await loadPolicies();
-    await loadCandidates();
+(async function(){
+    await initPage('隐私与审计中心', 'audit', 1);
+    await loadAll();
+    const hash = (location.hash || '').replace('#', '');
+    if (['inventory','chain','evidence','consents','changes'].includes(hash)) switchTab(hash);
+    if (hash === 'preview') showCandidatePreview();
+    if (hash === 'expanded') toggleDetail(0);
 })();
 </script>
 </body>

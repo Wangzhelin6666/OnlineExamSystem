@@ -476,6 +476,48 @@ async function askSubmit() {
     submitExam(false);
 }
 
+/** 考前知情告知与确认：版本、确认动作、服务端时间、撤回方式与替代核验通道均留痕 */
+function showPrivacyConsent(privacy) {
+    return new Promise(function (resolve) {
+        const items = privacy.consentTexts || [];
+        const html = '<div class="modal-header"><h3>考前知情告知与数据处理说明（' + esc(privacy.consentVersion || 'CONSENT-v3.3') + '）</h3></div>'
+            + '<div class="modal-body" style="max-height:58vh;overflow:auto">'
+            + '<div style="background:#eff6ff;border-radius:6px;padding:10px 12px;font-size:12px;color:#1e3a8a;margin-bottom:10px">'
+            + '<b>不做人脸识别；不无差别全程录像。</b>考前仅核对账号、姓名、学号与考点批次；实时屏幕共享为单独授权项，默认关闭、默认不自动落盘，可随时停止或撤回。'
+            + '规则仅生成「疑似异常」预警，最终由人工复核，您可在考后查看标记并提交申诉。</div>'
+            + items.map(function (p) {
+                return '<div style="border-bottom:1px dashed #e2e8f0;padding:8px 0">'
+                    + '<b style="font-size:13px">' + esc(p.data_category) + '</b> '
+                    + '<span class="badge badge-muted">' + esc(p.consent_version) + '</span>'
+                    + '<div style="font-size:12px;color:#475569;margin-top:3px">' + esc(p.consent_text) + '</div>'
+                    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">替代通道：' + esc(p.alternative_channel || '人工证件核验 / 人工巡考 + 考试轨迹核验') + '</div></div>';
+            }).join('')
+            + '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:12.5px;background:#f8fafc;padding:10px;border-radius:6px">'
+            + '<input type="checkbox" id="privacyAgree" style="margin-top:3px">'
+            + '<span>我已阅读并知悉上述采集范围、保存期限、脱敏规则与替代核验方式，同意记录本次告知确认（版本、确认时间与脱敏 IP）。'
+            + '非必要采集可随时撤回；考试必需项撤回将影响入场或作答，并说明人工证件核验等替代方式。</span></label>'
+            + '</div><div class="modal-footer">'
+            + '<button type="button" class="btn btn-secondary" id="privacyAltBtn">仅确认必需项（撤回非必要采集）</button>'
+            + '<button type="button" class="btn btn-primary" id="privacyOkBtn">已阅读并确认</button></div>';
+        showModal(html, true);
+        const finish = async function (mode) {
+            try {
+                await api('/api/student/privacyCenter', {
+                    action: mode === 'confirm' ? 'confirmConsent' : 'withdrawConsent',
+                    examId: examId, consentVersion: privacy.consentVersion || 'CONSENT-v3.3',
+                    reason: mode === 'confirm' ? '' : '撤回非必要画面采集，改用人工巡考与轨迹核验'
+                });
+            } catch (e) { toast('知情留痕写入失败：' + e.message, 'error'); }
+            hideModal(); resolve();
+        };
+        document.getElementById('privacyOkBtn').onclick = function () {
+            if (!document.getElementById('privacyAgree').checked) { toast('请先勾选确认已知情', 'error'); return; }
+            finish('confirm');
+        };
+        document.getElementById('privacyAltBtn').onclick = function () { finish('withdraw'); };
+    });
+}
+
 (async function () {
     profile = await initPage('在线答题', '', 3);
     if (!profile) return;
@@ -545,6 +587,14 @@ async function askSubmit() {
             setTimeout(function () { location.href = CTX + '/student/examList.html'; }, 5000);
             return;
         }
+        // 考前知情告知与确认留痕（已确认过的场次不再重复弹出）
+        try {
+            const privacy = await api('/api/student/privacyCenter', { examId: examId }, 'GET');
+            const confirmed = (privacy.myConsent || []).some(function (c) {
+                return Number(c.checked) === 1 && !c.withdraw_time;
+            });
+            if (!confirmed) await showPrivacyConsent(privacy);
+        } catch (e) { console.warn('考前告知加载失败', e); }
         renderCurrent();
         bindActions();
         bindAntiCheat();

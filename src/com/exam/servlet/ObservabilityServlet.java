@@ -188,6 +188,9 @@ public class ObservabilityServlet extends BaseServlet {
         User op = currentUser(req);
         AdmissionService.audit(examId, studentId, "MANUAL_REVIEW_CONCLUSION", "SERVER", 0, "LOG",
                 null, LogUtil.clientIp(req), "人工复核结论（" + op.getRealName() + "）：" + conclusion);
+        com.exam.util.PrivacyAuditChain.append(examId, studentId, op.getRealName(), "管理员",
+                LogUtil.clientIp(req), null, "MANUAL_REVIEW_CONCLUSION", "REVIEW",
+                "EXAM:" + examId + "/STU:" + studentId, "疑似异常预警", conclusion, "SUCCESS", 0, null);
         LogUtil.record(req, op, "人工复核裁定", "考试 " + examId + " 考生 " + studentId + "：" + conclusion);
         ok(resp, "人工复核结论已归档", null);
     }

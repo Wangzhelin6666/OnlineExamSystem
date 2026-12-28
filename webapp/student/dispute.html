@@ -22,11 +22,74 @@
                     </form>
                 </div>
             </div>
+            <div class="card" id="privacyAppealPanel" style="display:none;margin-bottom:16px">
+                <div class="card-header"><h3>疑似异常标记与复核申诉（规则只标记，人工裁定）</h3></div>
+                <div class="card-body">
+                    <div class="hint-box">系统仅生成「疑似异常」预警，不直接认定作弊。您可以查看被标记的类型、时间与说明，并提交复核申诉；最终由监考或复核教师人工裁定，结果写入只追加审计链。</div>
+                    <div id="myMarks"></div>
+                    <form id="privacyAppealForm" style="margin-top:12px">
+                        <div class="form-row">
+                            <div class="form-group"><label>关联考试</label><select class="input" name="examId" id="paExamSel" required></select></div>
+                            <div class="form-group"><label>被标记类型（可选）</label><input class="input" name="markType" id="paMarkType" placeholder="例如：疑似切屏 / 心跳缺口"></div>
+                        </div>
+                        <div class="form-group"><label>标记时间（可选）</label><input class="input" name="markTime" id="paMarkTime" placeholder="例如：2026-12-28 10:15"></div>
+                        <div class="form-group"><label>标记说明（可选）</label><input class="input" name="markDesc" id="paMarkDesc" placeholder="页面显示的疑似异常说明"></div>
+                        <div class="form-group"><label>申诉理由（不少于 5 字）</label><textarea class="input" name="appealReason" rows="3" required minlength="5" placeholder="说明当时情况，例如机房断电、授权共享弹窗导致的切屏提示等"></textarea></div>
+                        <button class="btn btn-primary">提交异常复核申诉</button>
+                    </form>
+                    <hr style="margin:16px 0;border:none;border-top:1px solid #e2e8f0">
+                    <h4 style="font-size:14px;margin:0 0 8px">我的异常复核申诉</h4>
+                    <div id="myPrivacyAppeals"></div>
+                </div>
+            </div>
             <div class="card"><div class="card-header"><h3>我的申诉记录</h3></div><div class="card-body" id="list"></div></div>
         </main>
     </div>
 </div>
 <script src="../js/common.js?v=3.0"></script>
 <script src="../js/dispute.js"></script>
+<script>
+(async function () {
+    const panel = document.getElementById('privacyAppealPanel');
+    if (!panel) return;
+    panel.style.display = '';
+    const exams = await api('/api/student/exams');
+    document.getElementById('paExamSel').innerHTML = exams.map(e =>
+        '<option value="' + e.id + '">' + esc(e.examName) + '</option>').join('');
+    async function loadPrivacy() {
+        const examId = document.getElementById('paExamSel').value;
+        const d = await api('/api/student/privacyCenter', { examId: examId }, 'GET');
+        const marks = d.myMarks || [];
+        document.getElementById('myMarks').innerHTML = marks.length
+            ? '<div style="font-size:12px;color:#475569;margin-bottom:6px">本场共 ' + marks.length + ' 条疑似异常标记（仅预警，非作弊认定）：</div>'
+              + marks.map(m => '<div style="border-left:3px solid #f59e0b;background:#fffbeb;padding:7px 10px;margin-bottom:6px;font-size:12px">'
+                + '<b>' + esc(m.mark_type) + '</b> · ' + fmt(m.mark_time) + ' · 风险' + m.risk_level
+                + '<div style="color:#64748b">' + esc(m.mark_desc || '-') + '（处置：' + esc(m.action || 'LOG') + '）</div></div>').join('')
+            : '<div style="font-size:12px;color:#64748b">本场暂无疑似异常标记。</div>';
+        const list = d.myAppeals || [];
+        const map = { PENDING:'待受理', REVIEWING:'复核中', ACCEPTED:'已撤销预警', REJECTED:'维持预警' };
+        document.getElementById('myPrivacyAppeals').innerHTML = list.length
+            ? list.map(a => '<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:12px">'
+                + '#' + a.id + ' <b>' + esc(a.mark_type || '异常复核申诉') + '</b> · <span class="badge badge-muted">'
+                + (map[a.status] || a.status) + '</span> · ' + fmt(a.create_time)
+                + '<div style="color:#475569;margin-top:3px">申诉：' + esc(a.appeal_reason) + '</div>'
+                + (a.review_result ? '<div style="color:#1d4ed8;margin-top:3px">人工复核：' + esc(a.review_result) + '</div>' : '')
+                + '</div>').join('')
+            : '<div style="font-size:12px;color:#94a3b8">暂无异常复核申诉</div>';
+    }
+    document.getElementById('paExamSel').onchange = loadPrivacy;
+    document.getElementById('privacyAppealForm').onsubmit = async function (e) {
+        e.preventDefault();
+        const f = e.target, b = {};
+        new FormData(f).forEach((v, k) => b[k] = v);
+        b.action = 'submitAppeal';
+        try {
+            await api('/api/student/privacyCenter', b);
+            toast('异常复核申诉已提交，将人工复核'); f.reset(); await loadPrivacy();
+        } catch (err) { toast(err.message, 'error'); }
+    };
+    await loadPrivacy();
+})();
+</script>
 </body>
 </html>
