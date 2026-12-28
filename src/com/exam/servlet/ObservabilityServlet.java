@@ -173,7 +173,7 @@ public class ObservabilityServlet extends BaseServlet {
                 "SELECT question_id,MAX(seq) AS max_seq,COUNT(*) AS edits FROM exam_answer_event "
                 + "WHERE exam_id=? AND student_id=? GROUP BY question_id ORDER BY question_id", examId, studentId));
         data.put("risk", AdmissionService.risk(examId, studentId));
-        data.put("policyNote", "AI/规则引擎仅生成风险预警，最终违规认定与成绩处置须由考务人员人工复核确认");
+        data.put("policyNote", "服务端规则评分（AdmissionService.risk：违规/心跳缺口/设备切换加权）仅生成风险预警，最终违规认定与成绩处置须由考务人员人工复核确认");
         // 隐私合规：记录本次敏感数据访问
         LogUtil.record(req, currentUser(req), "审计数据访问",
                 "查看考试 " + examId + " 考生 " + studentId + " 的全链路留痕（脱敏展示）");

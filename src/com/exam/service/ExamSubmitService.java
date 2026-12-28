@@ -47,6 +47,9 @@ public final class ExamSubmitService {
         if (!force && ExamDao.computeStatus(exam) != 1) {
             throw new SubmitException("考试不在开放时间内，交卷失败", 403);
         }
+        if (!force && com.exam.util.AdmissionService.isExamFrozen(examId)) {
+            throw new SubmitException("考点已启动答卷冻结应急措施，暂不允许交卷", 423);
+        }
         StudentScore oldScore = scoreDao.findScore(examId, studentId);
         boolean allowRetry = exam.getAllowRetry() != null && exam.getAllowRetry() == 1;
         if (!force && oldScore != null && oldScore.getSubmitStatus() != null

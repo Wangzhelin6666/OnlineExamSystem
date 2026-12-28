@@ -58,7 +58,7 @@ public final class Observability {
         Map<String, Object> m = new LinkedHashMap<>();
         long req = requests.get(), err = errors.get();
         m.put("nodeId", NODE_ID);
-        m.put("version", "v3.0");
+        m.put("version", "v3.6");
         m.put("uptimeSeconds", (System.currentTimeMillis() - startedAt) / 1000);
         m.put("requests", req);
         m.put("errors", err);
@@ -84,7 +84,7 @@ public final class Observability {
             try { host = InetAddress.getLocalHost().getHostName(); } catch (Exception ignored) {}
             pst = conn.prepareStatement(
                     "INSERT INTO exam_cluster_node(node_id,node_role,host,port,version,status,active_sessions,last_heartbeat,start_time) "
-                    + "VALUES(?,'APP',?,8080,'v3.0',?,?,NOW(),NOW()) "
+                    + "VALUES(?,'APP',?,8080,'v3.6',?,?,NOW(),NOW()) "
                     + "ON DUPLICATE KEY UPDATE last_heartbeat=NOW(), status=VALUES(status), active_sessions=VALUES(active_sessions)");
             pst.setString(1, NODE_ID);
             pst.setString(2, host);

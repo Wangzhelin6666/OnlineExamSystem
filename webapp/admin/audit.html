@@ -10,6 +10,9 @@
 .timeline-item{position:relative;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}
 .timeline-item::before{content:'';position:absolute;left:-22px;top:14px;width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid #fff}
 .timeline-item.risk::before{background:#ef4444}
+#auditContent .kpi-card{background:#fff;color:#0f172a;border:1px solid #e2e8f0;display:block;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+#auditContent .kpi-card .stat-label{color:#475569;font-weight:600}
+#auditContent .kpi-card .stat-value{margin:4px 0}
 </style>
 </head>
 <body>
@@ -18,7 +21,7 @@
 <div class="main">
 <header class="topbar" id="topbar"></header>
 <main class="content">
-<div class="alert alert-info">考前身份核验 → 考中服务端心跳/设备指纹/风险预警 → 考后交卷仲裁与争议复核：全链路可信留痕，AI/规则仅作风险提示，最终作弊认定由人工复核完成。</div>
+<div class="alert alert-info">考前身份核验 → 考中服务端心跳/设备指纹/风险预警 → 考后交卷仲裁与争议复核：留痕来自 exam_audit_event、exam_answer_event 与 exam_violation 等真实表；风险评分由 AdmissionService 按违规、心跳缺口与设备切换加权计算，仅作预警提示，最终作弊认定由考务人员人工复核完成。系统不采集多机位音视频、不做人脸识别。</div>
 <div class="filter-bar">
     <select class="input" id="examSel" onchange="loadCandidates()" style="max-width:260px"></select>
     <select class="input" id="studentSel" onchange="loadAudit()" style="max-width:260px"></select>
@@ -26,11 +29,23 @@
 </div>
 <div id="auditContent"><div class="empty">请选择考试与考生</div></div>
 <div class="section-title">隐私与合规策略</div>
-<div class="card"><div class="card-header"><h3>音视频采集范围、留存周期与访问控制</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="policyTable"></table></div></div></div>
+<div class="card"><div class="card-header"><h3>数据采集范围、留存周期与访问控制（exam_compliance_policy 配置）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="policyTable"></table></div>
+<p style="font-size:12px;color:#64748b;margin:8px 0 0">说明：策略表记录采集范围、留存周期、脱敏级别与知情同意文本；每次查看审计留痕与调整策略都会写入 sys_log 访问日志。留存周期为档案管理配置，超期数据需管理员按周期执行归档或人工清理，系统不自动删除已产生的审计记录。</p></div></div>
+<div class="card" style="margin-top:14px"><div class="card-header"><h3>敏感数据访问留痕（sys_log）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="accessLogTable"></table></div></div></div>
 </main></div></div>
 <script src="../js/common.js?v=3.0"></script>
 <script>
 let candidates = [], policies = [];
+function maskIp(ip) {
+    if (!ip) return '-';
+    const parts = String(ip).split('.');
+    return parts.length === 4 ? parts[0] + '.' + parts[1] + '.*.*' : String(ip).replace(/(\d{1,3})\.\d{1,3}$/, '$1.*');
+}
+function maskFp(fp) {
+    if (!fp) return '-';
+    const s = String(fp);
+    return s.length <= 10 ? s.slice(0, 4) + '***' : s.slice(0, 10) + '…';
+}
 async function loadCandidates() {
     const examId = document.getElementById('examSel').value;
     if (!examId) return;
@@ -60,10 +75,11 @@ async function loadAudit() {
             + '<b>' + esc(e.event_type) + '</b> <span class="badge ' + (e.risk_level >= 2 ? 'badge-warning' : 'badge-muted') + '">'
             + esc(e.source) + ' · 风险' + e.risk_level + '</span> <span style="color:#64748b">' + fmt(e.create_time) + '</span>'
             + '<div style="color:#475569;margin-top:3px">' + esc(e.detail) + '</div>'
-            + '<div style="font-size:11px;color:#94a3b8">指纹 ' + esc(e.device_fp || '-') + ' · IP ' + esc(e.ip || '-') + ' · 处置 ' + esc(e.action) + '</div></div>').join('')
+            + '<div style="font-size:11px;color:#94a3b8">指纹 ' + esc(maskFp(e.device_fp))
+            + ' · IP ' + esc(maskIp(e.ip)) + '（脱敏展示） · 处置 ' + esc(e.action) + '</div></div>').join('')
             : '<div class="empty">暂无留痕</div>') + '</div></div></div>'
         + '<div><div class="card"><div class="card-header"><h3>人工复核裁定</h3></div><div class="card-body">'
-        + '<p style="font-size:13px;color:#475569">风险分级仅用于预警与人工复核输入，不直接由 AI 判定作弊。复核结论将作为服务端审计事件永久留痕。</p>'
+        + '<p style="font-size:13px;color:#475569">风险分级由服务端规则加权计算，仅用于预警与人工复核输入，不直接由程序判定作弊。复核结论将作为服务端审计事件（MANUAL_REVIEW_CONCLUSION）留痕。</p>'
         + '<div class="form-group"><label>复核结论</label><textarea class="textarea" id="conclusion" placeholder="例如：心跳缺口由机房断电导致，经核实不构成违规，予以撤销预警"></textarea></div>'
         + '<button class="btn btn-primary btn-sm" onclick="submitConclusion()">归档人工复核结论</button></div></div>'
         + '<div class="card" style="margin-top:14px"><div class="card-header"><h3>考后成绩与争议</h3></div><div class="card-body">'
@@ -87,13 +103,20 @@ async function submitConclusion() {
 async function loadPolicies() {
     const d = await api('/api/admin/compliance', {}, 'GET');
     policies = d.policies || [];
-    document.getElementById('policyTable').innerHTML = '<thead><tr><th>策略</th><th>采集范围</th><th>留存周期</th><th>脱敏级别</th><th>可访问角色</th><th>知情同意</th><th>操作</th></tr></thead><tbody>'
-        + policies.map(p => '<tr><td><b>' + esc(p.policy_name) + '</b><div style="font-size:11px;color:#94a3b8">' + esc(p.policy_key) + '</div></td>'
+    const roleName = r => String(r || '').split(',').map(x => ({'1':'管理员','2':'教师','3':'学生'}[x.trim()] || x)).join('、');
+    document.getElementById('policyTable').innerHTML = '<thead><tr><th>策略</th><th>实际采集范围</th><th>留存周期</th><th>脱敏级别</th><th>可访问角色</th><th>知情同意</th><th>操作</th></tr></thead><tbody>'
+        + policies.map(p => '<tr><td><b>' + esc(p.policy_name) + '</b><div style="font-size:11px;color:#94a3b8">' + esc(p.policy_key)
+            + ' · ' + (p.enabled ? '启用' : '停用') + '</div></td>'
             + '<td>' + esc(p.capture_scope) + '</td><td>' + p.retention_days + ' 天</td><td>' + esc(p.mask_level)
-            + '</td><td>' + esc(p.access_role) + '</td><td>' + esc(p.consent_text) + '</td>'
+            + '</td><td>' + esc(roleName(p.access_role)) + '</td><td>' + esc(p.consent_text) + '</td>'
             + '<td><button class="btn btn-secondary btn-sm" onclick="editPolicy(\'' + p.policy_key + '\')">调整</button> '
             + '<button class="btn btn-secondary btn-sm" onclick="logAccess(\'' + p.policy_key + '\')">访问留痕</button></td></tr>').join('')
         + '</tbody>';
+    const logs = d.accessLogs || [];
+    document.getElementById('accessLogTable').innerHTML = '<thead><tr><th>时间</th><th>操作员</th><th>操作</th><th>内容</th><th>IP（脱敏）</th></tr></thead><tbody>'
+        + (logs.length ? logs.map(l => '<tr><td>' + fmt(l.create_time) + '</td><td>' + esc(l.username)
+            + '</td><td>' + esc(l.operation) + '</td><td>' + esc(l.content) + '</td><td>' + esc(maskIp(l.ip))
+            + '</td></tr>').join('') : '<tr><td colspan="5" class="empty">暂无敏感数据访问记录</td></tr>') + '</tbody>';
 }
 function editPolicy(key) {
     const p = policies.find(x => x.policy_key === key);

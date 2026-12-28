@@ -23,7 +23,7 @@ pre.code-box{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;ove
 <div class="main">
 <header class="topbar" id="topbar"></header>
 <main class="content">
-<div class="alert alert-info">面向超大规模考试的运维与可观测性中心：统一监控告警、无状态节点与弹性预案、缓存预热、异步削峰队列、模拟压测演练、灰度与考试隔离、历史归档及数据中台。</div>
+<div class="alert alert-info">本机 Tomcat + MySQL 部署的运维与可观测性中心：健康探针 <code>/api/common/health</code>、请求与连接池指标、缓存与异步队列、持久化告警、单机模拟压测演练、运行时开关、历史冷归档与数据中台。多节点自动扩缩容与读写分离为架构设计预留，当前单机环境未启用。</div>
 <div class="tab-bar">
 <button class="tab-btn active" onclick="tab('overview',this)">监控总览</button>
 <button class="tab-btn" onclick="tab('elastic',this)">弹性与压测演练</button>
@@ -65,11 +65,18 @@ function renderOverview() {
     let html = '<div class="metric-list">' + items.map(([l, v]) =>
         '<div class="metric-item"><span>' + l + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>';
     html += '<div class="grid-2" style="margin-top:14px">'
-        + '<div class="card"><div class="card-header"><h3>无状态应用节点</h3></div><div class="card-body"><div class="table-wrap"><table class="table"><thead><tr><th>节点</th><th>版本</th><th>状态</th><th>会话</th><th>最近心跳</th></tr></thead><tbody>'
-        + (snap.nodes || []).map(n => '<tr><td>' + esc(n.node_id) + '</td><td>' + esc(n.version) + '</td><td>'
-            + '<span class="badge ' + (n.last_heartbeat && new Date(n.last_heartbeat.replace(' ', 'T')).getTime() > Date.now() - 120000 ? 'badge-success' : 'badge-danger') + '">'
-            + (n.status === 1 ? '在线' : (n.status === 2 ? '灰度' : '离线')) + '</span></td><td>' + n.active_sessions
-            + '</td><td>' + fmt(n.last_heartbeat) + '</td></tr>').join('') + '</tbody></table></div></div></div>'
+        + '<div class="card"><div class="card-header"><h3>节点心跳记录（同一主机的历次启动实例）</h3></div><div class="card-body"><div class="table-wrap"><table class="table"><thead><tr><th>节点实例</th><th>版本</th><th>心跳状态</th><th>借出连接</th><th>最近心跳</th></tr></thead><tbody>'
+        + (snap.nodes || []).map(n => {
+            const alive = n.node_id === snap.nodeId
+                || (n.last_heartbeat && new Date(n.last_heartbeat.replace(' ', 'T')).getTime() > Date.now() - 120000);
+            const label = n.node_id === snap.nodeId ? '当前进程'
+                : (alive ? '心跳正常' : '历史实例（已停止）');
+            return '<tr><td>' + esc(n.node_id) + (n.node_id === snap.nodeId
+                ? ' <span class="pill">本进程</span>' : '') + '</td><td>' + esc(n.version) + '</td><td>'
+                + '<span class="badge ' + (alive ? 'badge-success' : 'badge-muted') + '">' + label
+                + (n.status === 2 ? ' · 灰度标记' : '') + '</span></td><td>' + n.active_sessions
+                + '</td><td>' + fmt(n.last_heartbeat) + '</td></tr>';
+        }).join('') + '</tbody></table></div><p style="font-size:12px;color:#64748b;margin:8px 0 0">说明：本系统是单机部署，表中不同 PID 对应同一台机器的反复重启；节点心跳由后台线程每 10 秒写入 exam_cluster_node，超过 2 分钟未更新即视为历史实例。</p></div></div>'
         + '<div class="card"><div class="card-header"><h3>统一告警</h3></div><div class="card-body"><div class="table-wrap"><table class="table"><thead><tr><th>指标</th><th>级别</th><th>内容</th><th>操作</th></tr></thead><tbody>'
         + ((snap.alerts || []).length ? (snap.alerts || []).map(a => '<tr><td>' + esc(a.metric) + '</td><td>'
             + '<span class="badge ' + (a.level === 'CRITICAL' ? 'badge-danger' : 'badge-warning') + '">' + esc(a.level) + '</span></td><td>'
@@ -90,18 +97,19 @@ function renderElastic() {
         + '<option value="OPEN_BURST">开考峰值读链路</option><option value="SUBMIT_BURST">交卷峰值链路</option>'
         + '<option value="OFFLINE_RESUME">断点续考恢复</option></select></div></div>'
         + '<button class="btn btn-primary btn-sm" onclick="runLoadtest()">执行模拟压测</button>'
-        + '<div class="alert alert-warning" style="margin-top:12px">单机模拟压测用于验证服务端缓存与查询链路，不代表万人级生产实测；正式压测需按预估峰值 1.5–2 倍在独立演练环境执行，并模拟开考、交卷、断网与节点宕机。</div>'
+        + '<div class="alert alert-warning" style="margin-top:12px">真实执行方式：在服务端按设定并发数启动线程，循环调用 ExamDao.findById、ExamCache 与 AdmissionService.risk 的开考读链路，记录耗时并写入 exam_loadtest_record；不经过浏览器与网络层，不代表万人级生产实测。正式压测需按预估峰值 1.5–2 倍在独立演练环境通过 JMeter 等工具执行。</div>'
         + '<div class="table-wrap"><table class="table"><thead><tr><th>时间</th><th>场景</th><th>并发</th><th>请求</th><th>TPS</th><th>P50</th><th>P95</th><th>P99</th><th>错误</th></tr></thead><tbody>'
         + (records.length ? records.map(r => '<tr><td>' + fmt(r.create_time) + '</td><td>' + esc(r.scenario) + '</td><td>' + r.users
             + '</td><td>' + r.requests + '</td><td>' + r.tps + '</td><td>' + r.p50_ms + 'ms</td><td>' + r.p95_ms + 'ms</td>'
             + '<td>' + r.p99_ms + 'ms</td><td>' + r.errors + '</td></tr>').join('')
             : '<tr><td colspan="9" class="empty">尚未执行压测演练</td></tr>') + '</tbody></table></div></div></div>'
-        + '<div class="card"><div class="card-header"><h3>弹性扩缩容预案</h3></div><div class="card-body">'
-        + '<p style="font-size:13px;color:#475569">应用无状态（会话仅存登录态，鉴权实时查库），可通过容器存活探针 <code>/api/common/health</code> 滚动重启。'
-        + '建议按「每节点 300 并发答题连接 + 连接池上限」估算副本数：副本数 = ceil(预估峰值并发 / 300 × 1.5)。</p>'
+        + '<div class="card"><div class="card-header"><h3>弹性扩缩容预案（设计说明，当前单机）</h3></div><div class="card-body">'
+        + '<p style="font-size:13px;color:#475569">应用无状态（登录态存 Session，鉴权实时查库），可通过存活探针 <code>/api/common/health</code> 做滚动重启。'
+        + '容量估算按「单节点可承载并发 ≈ 连接池上限 × 平均查询吞吐」计算，课程设计教学模拟建议准备 2 个副本；'
+        + '当前部署为单机 Tomcat，<b>不提供自动扩缩容执行器</b>，扩容需人工增加节点并配置反向代理。</p>'
         + '<div class="metric-list"><div class="metric-item"><span>当前连接池上限</span><b>' + (snap.pool.maxSize || 20) + '</b></div>'
-        + '<div class="metric-item"><span>当前活跃会话估算</span><b>' + (snap.pool.borrowed || 0) + '</b></div>'
-        + '<div class="metric-item"><span>建议副本数（教学模拟）</span><b>2</b></div>'
+        + '<div class="metric-item"><span>当前借出连接</span><b>' + (snap.pool.borrowed || 0) + '</b></div>'
+        + '<div class="metric-item"><span>当前部署节点数</span><b>1（本机）</b></div>'
         + '<div class="metric-item"><span>考试隔离冻结</span><b>' + (snap.config && snap.config.exam_freeze === '1' ? '已冻结' : '正常') + '</b></div></div></div></div>';
     document.getElementById('pane-elastic').innerHTML = html;
 }
@@ -152,26 +160,27 @@ async function enqueueTask(type) {
 function renderConfig() {
     const cfg = snap.config || {};
     const rows = [
-        ['exam_freeze', '考试隔离：冻结高风险变更'],
-        ['gray_release', '灰度发布开关'],
-        ['gray_node_ratio', '灰度节点比例(%)'],
-        ['auto_degrade', '异常自动降级'],
-        ['cache_enabled', '热点多级缓存'],
-        ['async_queue_enabled', '异步削峰队列'],
-        ['slow_sql_ms', '慢 SQL 阈值(ms)'],
-        ['read_write_split', '读写分离路由开关']
+        ['exam_freeze', '考试隔离：冻结高风险变更（已生效，阻断考点/考试/配置写操作）'],
+        ['auto_degrade', '异常自动降级（已生效：队列积压/连接池等待/错误率超阈值写告警）'],
+        ['cache_enabled', '热点多级缓存（已生效：ExamCache 开关）'],
+        ['async_queue_enabled', '异步削峰队列（已生效：AsyncTaskEngine 入队开关）'],
+        ['gray_release', '灰度节点标记（已生效：心跳节点状态标为灰度，不改变单机路由）'],
+        ['gray_node_ratio', '灰度节点比例(%) — 架构预留，当前未生效'],
+        ['slow_sql_ms', '慢 SQL 阈值(ms) — 架构预留，当前未生效'],
+        ['read_write_split', '读写分离路由开关 — 架构预留，当前未生效']
     ];
     let html = '<div class="card"><div class="card-header"><h3>运行时灰度 / 降级 / 考试隔离配置</h3></div><div class="card-body">'
         + '<div class="table-wrap"><table class="table"><thead><tr><th>配置项</th><th>说明</th><th>当前值</th><th>调整</th></tr></thead><tbody>'
         + rows.map(([k, desc]) => '<tr><td><code>' + k + '</code></td><td>' + desc + '</td><td><span class="pill">'
             + esc(cfg[k] === undefined ? '-' : cfg[k]) + '</span></td><td>'
-            + '<select class="input" id="cfg_' + k + '" style="max-width:110px">'
-            + (k === 'gray_node_ratio' || k === 'slow_sql_ms'
-                ? ['10','20','50','100','300'].map(v => '<option' + (cfg[k] === v ? ' selected' : '') + '>' + v + '</option>').join('')
-                : ['0','1'].map(v => '<option value="' + v + '"' + (cfg[k] === v ? ' selected' : '') + '>' + v + '</option>').join(''))
-            + '</select> <button class="btn btn-secondary btn-sm" onclick="setCfg(\'' + k + '\')">保存</button></td></tr>').join('')
+            + (['gray_node_ratio', 'slow_sql_ms', 'read_write_split'].indexOf(k) >= 0
+                ? '<span style="font-size:12px;color:#94a3b8">预留项，暂不提供调整</span>'
+                : '<select class="input" id="cfg_' + k + '" style="max-width:110px">'
+                  + ['0','1'].map(v => '<option value="' + v + '"' + (cfg[k] === v ? ' selected' : '') + '>' + v + '</option>').join('')
+                  + '</select> <button class="btn btn-secondary btn-sm" onclick="setCfg(\'' + k + '\')">保存</button>')
+            + '</td></tr>').join('')
         + '</tbody></table></div>'
-        + '<div class="alert alert-warning" style="margin-top:12px">正式考试期间建议开启 <code>exam_freeze=1</code>，冻结高风险结构与删除变更；新版本通过灰度节点小流量验证后再全量发布。</div>'
+        + '<div class="alert alert-warning" style="margin-top:12px">正式考试期间建议开启 <code>exam_freeze=1</code>，冻结高风险结构与删除变更；灰度标记仅用于演示多节点发布流程，单机环境无流量切分。</div>'
         + '</div></div>';
     document.getElementById('pane-config').innerHTML = html;
 }
@@ -191,7 +200,7 @@ function renderData() {
             + '</td><td>' + fmt(a.create_time) + '</td></tr>').join('')
             : '<tr><td colspan="6" class="empty">暂无归档</td></tr>') + '</tbody></table></div></div></div>'
         + '<div class="card" style="margin-top:14px"><div class="card-header"><h3>考试数据中台</h3></div><div class="card-body">'
-        + '<p style="font-size:13px;color:#475569">打通题库、考试、作答与成绩数据，输出长期信效度、知识点掌握度与教学改进建议，形成「报名—作答—评价—迭代」闭环。</p>'
+        + '<p style="font-size:13px;color:#475569">基于本机真实题库、考试、作答与成绩数据汇总知识点掌握率、学科均分与 Cronbach α 近似信度，输出教学改进建议；报告注明数据来自演示环境，不作万人级实测结论。</p>'
         + '<div class="btn-group"><button class="btn btn-primary btn-sm" onclick="window.open(CTX + \'/api/admin/dataHub/report\',\'_blank\')">查看可视化评价报告</button>'
         + '<a class="btn btn-secondary btn-sm" href="' + CTX + '/admin/audit.html">全链路审计与合规</a></div></div></div>';
     document.getElementById('pane-data').innerHTML = html;
