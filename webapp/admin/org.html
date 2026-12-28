@@ -42,7 +42,7 @@
 <div class="card"><div class="card-header"><h3>总部 — 考区 — 考点配置树</h3></div><div class="card-body" id="tree"></div></div>
 <div class="card"><div class="card-header"><h3>组织架构变更审计（最近 8 条）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="orgAudit"></table></div></div></div>
 </main></div></div>
-<script src="../js/common.js?v=3.4"></script>
+<script src="../js/common.js?v=3.4.1"></script>
 <script>
 let org = null;
 const STATUS = {0:'停用',1:'正常',2:'应急'};
@@ -51,7 +51,7 @@ function badge(status){
 }
 async function load(){
     org = await api('/api/admin/org', {}, 'GET');
-    const c = org.counts;
+    const c = (org && org.counts) || {};
     document.getElementById('kpis').innerHTML = [
         ['总部', c.headquarters, 'level=1 且启用'],
         ['考区', c.regions, 'level=2 且启用'],
@@ -154,7 +154,7 @@ function openOrg(kind, level, id){
         p.action = 'save' + (kind==='site'?'Site':'Region');
         p.level = level;
         if (cur) p.id = cur.id;
-        try { const r = await api('/api/admin/org', p); hideModal(); toast(r.msg||'已保存'); await load(); }
+        try { const r = await apiEnvelope('/api/admin/org', p); hideModal(); toast(r.msg||'已保存'); await load(); }
         catch(err){ toast(err.message, 'error'); }
     };
 }
@@ -162,22 +162,24 @@ async function toggleStatus(kind, id, status){
     try {
         const p = { action:'save'+(kind==='site'?'Site':'Region'), id: id, status: status===1?0:1 };
         if (kind==='region') {
-            const r = org.regions.find(x=>x.id===id);
+            const r = (org.regions || []).find(x=>x.id===id);
+            if (!r) { toast('组织节点不存在，请刷新后重试', 'error'); return; }
             Object.assign(p, {code:r.code, name:r.name, level:r.level, province:r.province||'', manager:r.manager||'', phone:r.phone||''});
             if (r.parent_id) p.parentId = r.parent_id;
         } else {
-            const s = org.sites.find(x=>x.id===id);
+            const s = (org.sites || []).find(x=>x.id===id);
+            if (!s) { toast('考点不存在，请刷新后重试', 'error'); return; }
             Object.assign(p, {siteCode:s.site_code, siteName:s.site_name, regionId:s.region_id,
                 province:s.province||'', city:s.city||'', address:s.address||'',
                 capacity:s.capacity, bandwidthMbps:s.bandwidth_mbps, offlineEnabled:s.offline_enabled});
         }
-        const r = await api('/api/admin/org', p); toast(r.msg||'状态已更新'); await load();
+        const r = await apiEnvelope('/api/admin/org', p); toast(r.msg||'状态已更新'); await load();
     } catch(err){ toast(err.message, 'error'); }
 }
 async function removeOrg(kind, id){
     if (!confirm('确认删除该组织节点？若存在下级节点、考生分配或应急记录，服务端将拒绝删除。')) return;
     try {
-        const r = await api('/api/admin/org', {action:'delete'+(kind==='site'?'Site':'Region'), id:id});
+        const r = await apiEnvelope('/api/admin/org', {action:'delete'+(kind==='site'?'Site':'Region'), id:id});
         toast(r.msg||'已删除'); await load();
     } catch(err){ toast(err.message, 'error'); }
 }

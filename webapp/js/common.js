@@ -15,7 +15,8 @@
 
     const CTX = getCtx();
 
-    async function api(path, data, method) {
+    /** 返回完整响应信封 {ok, code, msg, data}，用于需要读取服务端 msg 的写操作 */
+    async function apiEnvelope(path, data, method) {
         method = method || (data ? 'POST' : 'GET');
         let url = CTX + path;
         const options = { method: method, credentials: 'same-origin' };
@@ -59,6 +60,11 @@
             err.data = result.data || null;
             throw err;
         }
+        return result;
+    }
+
+    async function api(path, data, method) {
+        const result = await apiEnvelope(path, data, method);
         return result.data;
     }
 
@@ -285,6 +291,7 @@
 
     global.CTX = CTX;
     global.api = api;
+    global.apiEnvelope = apiEnvelope;
     global.esc = esc;
     global.fmt = fmt;
     global.nowLocalInput = nowLocalInput;

@@ -9,7 +9,7 @@
 set -u
 BASE="${1:-http://localhost:8080/OnlineExamSystem}"
 TMP="$(cd "$(dirname "$0")" && pwd)/.tmp_v34"
-MYSQL_BIN="${MYSQL_BIN:-mysql}"
+MYSQL_BIN="${MYSQL_BIN:-G:/mysqlchucun/MySQL57/bin/mysql.exe}"
 mkdir -p "$TMP"
 PASS=0; FAIL=0
 

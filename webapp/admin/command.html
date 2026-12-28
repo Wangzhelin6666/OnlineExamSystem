@@ -41,7 +41,7 @@
 <div class="grid-3" id="sites"></div>
 <div class="card"><div class="card-header"><h3>应急处置记录</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="emergencyTable"></table></div></div></div>
 </main></div></div>
-<script src="../js/common.js?v=3.4"></script>
+<script src="../js/common.js?v=3.4.1"></script>
 <script>
 let data = null;
 function buildRegionTree(regions, sites){
@@ -154,7 +154,7 @@ function openEmergency(siteId) {
         const p = {};
         f.forEach((v, k) => p[k] = v);
         try {
-            const r = await api('/api/admin/emergency', p);
+            const r = await apiEnvelope('/api/admin/emergency', p);
             hideModal(); toast(r.msg || '应急调度已执行'); load();
             if (p.action.indexOf('离线应急包') >= 0 && Number(p.siteId) > 0 && Number(p.examId) > 0) {
                 downloadBundle(Number(p.siteId), Number(p.examId));
