@@ -172,7 +172,8 @@ public class AnswerEventServlet extends BaseServlet {
                     lastHeartbeat = ts == null ? null : ts.getTime();
                 }
                 DBUtil.closeQuietly(rs); DBUtil.closeQuietly(pst);
-                if (lastHeartbeat != null && System.currentTimeMillis() - lastHeartbeat > 45_000L) {
+                if (lastHeartbeat != null && System.currentTimeMillis() - lastHeartbeat > 45_000L
+                        && !isSharingOrRequested(examId, student.getId())) {
                     AdmissionService.audit(examId, student.getId(), "HEARTBEAT_LOSS", "SERVER",
                             2, "MANUAL_REVIEW", deviceFp, ip,
                             "心跳中断 " + ((System.currentTimeMillis() - lastHeartbeat) / 1000) + " 秒，需人工复核");
@@ -199,8 +200,48 @@ public class AnswerEventServlet extends BaseServlet {
         data.put("serverTime", new Date());
         data.put("risk", risk);
         data.put("frozen", AdmissionService.isExamFrozen(examId));
+        boolean submitted = score != null && score.getSubmitStatus() != null && score.getSubmitStatus() == 1;
+        data.put("submitted", submitted);
+        data.put("forceSubmitted", submitted && isForceSubmitted(examId, student.getId(), score.getStartAnswerTime()));
         data.put("deviceFp", deviceFp);
         ok(resp, data);
+    }
+
+    /** 考生正在正常考务共享授权/采集中，浏览器系统弹窗会暂停页面计时，不计心跳缺口 */
+    private boolean isSharingOrRequested(int examId, int studentId) {
+        try (Connection conn = DBUtil.getConn();
+             PreparedStatement pst = conn.prepareStatement(
+                     "SELECT 1 FROM exam_monitor_share_state WHERE exam_id=? AND student_id=? "
+                     + "AND status IN ('SHARING','REQUESTED') LIMIT 1")) {
+            pst.setInt(1, examId); pst.setInt(2, studentId);
+            return pst.executeQuery().next();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** 本次作答是否已提交且存在本次会话内的强制交卷留痕（重考后不沿用历史记录） */
+    private boolean isForceSubmitted(int examId, int studentId, java.util.Date startAnswerTime) {
+        Connection conn = null;
+        PreparedStatement pst = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConn();
+            String sql = "SELECT 1 FROM exam_audit_event WHERE exam_id=? AND event_type='FORCE_SUBMIT' "
+                    + "AND (student_id=? OR student_id=0)";
+            if (startAnswerTime != null) sql += " AND create_time >= ?";
+            sql += " LIMIT 1";
+            pst = conn.prepareStatement(sql);
+            pst.setInt(1, examId);
+            pst.setInt(2, studentId);
+            if (startAnswerTime != null) pst.setTimestamp(3, new java.sql.Timestamp(startAnswerTime.getTime()));
+            rs = pst.executeQuery();
+            return rs.next();
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            DBUtil.close(conn, pst, rs);
+        }
     }
 
     private int toInt(Object o) {

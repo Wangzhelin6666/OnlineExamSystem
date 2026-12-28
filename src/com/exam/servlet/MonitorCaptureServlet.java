@@ -2,9 +2,11 @@ package com.exam.servlet;
 
 import com.exam.dao.ExamDao;
 import com.exam.dao.ScoreDao;
+import com.exam.dao.UserDao;
 import com.exam.entity.Exam;
 import com.exam.entity.User;
 import com.exam.util.AdmissionService;
+import com.exam.util.LiveFrameStore;
 import com.exam.util.LogUtil;
 
 import javax.servlet.annotation.WebServlet;
@@ -17,9 +19,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.regex.Matcher;
@@ -28,18 +32,22 @@ import java.util.regex.Pattern;
 import com.exam.util.DBUtil;
 
 /**
- * 考试监控：屏幕共享与不定时截图抓拍。
+ * 考试监控：实时屏幕共享与老师端抓拍（v3.2）。
  * 合规边界：
  * - 浏览器安全模型不允许静默采集屏幕，必须考生主动授权 getDisplayMedia()；
- * - 教师/管理员仅能下发请求或指令，画面采集与上报由考生端在授权后完成；
+ * - 授权后画面为实时共享（WebRTC 实时流优先，内存最新帧自动降级），
+ *   共享过程不写抓拍表、不落磁盘、不产生留痕；
+ * - 抓拍仅由老师/管理员在实时画面中自行触发，写入 exam_monitor_capture 供人工复核；
  * - 所有指令、授权结果、抓拍留痕写入审计表，风险只作人工复核输入，不直接判作弊。
  */
 @WebServlet({"/api/student/monitorCapture", "/api/teacher/monitorCapture", "/api/admin/monitorCapture"})
 public class MonitorCaptureServlet extends BaseServlet {
     private static final Pattern MIN_SEC = Pattern.compile("minSec[\"']?\\s*[:=]\\s*(\\d+)");
     private static final Pattern MAX_SEC = Pattern.compile("maxSec[\"']?\\s*[:=]\\s*(\\d+)");
+    private static final String CTX_IMAGE_PREFIX = "/api/common/captureImage";
     private final ScoreDao scoreDao = new ScoreDao();
     private final ExamDao examDao = new ExamDao();
+    private final UserDao userDao = new UserDao();
     private final Random random = new Random();
 
     @Override
@@ -61,15 +69,21 @@ public class MonitorCaptureServlet extends BaseServlet {
         try {
             if ("student".equals(side)) {
                 if ("signal".equals(action)) studentSignal(req, resp, user);
-                else if ("frame".equals(action)) studentFrame(req, resp, user);
                 else if ("shareStatus".equals(action)) studentShareStatus(req, resp, user);
                 else if ("ack".equals(action)) studentAck(req, resp, user);
-                else fail(resp, "未知操作：" + action + "，支持 signal/frame/shareStatus/ack", 400);
+                else if ("rtc".equals(action)) rtcPost(req, resp, user, true);
+                else if ("rtcPull".equals(action)) rtcPull(req, resp, user, true);
+                else if ("liveFrame".equals(action)) studentLiveFrame(req, resp, user);
+                else fail(resp, "未知操作：" + action + "，支持 signal/shareStatus/ack/rtc/rtcPull/liveFrame", 400);
             } else {
                 boolean admin = req.getServletPath().startsWith("/api/admin/");
                 if ("overview".equals(action)) staffOverview(req, resp, user, admin);
                 else if ("signal".equals(action)) staffSignal(req, resp, user, admin);
-                else fail(resp, "未知操作：" + action + "，支持 overview/signal", 400);
+                else if ("rtc".equals(action)) rtcPost(req, resp, user, false);
+                else if ("rtcPull".equals(action)) rtcPull(req, resp, user, false);
+                else if ("liveFrame".equals(action)) staffLiveFrame(req, resp, user, admin);
+                else if ("teacherCapture".equals(action)) teacherCapture(req, resp, user, admin);
+                else fail(resp, "未知操作：" + action + "，支持 overview/signal/rtc/rtcPull/liveFrame/teacherCapture", 400);
             }
         } catch (IllegalArgumentException e) {
             fail(resp, e.getMessage(), 400);
@@ -84,7 +98,8 @@ public class MonitorCaptureServlet extends BaseServlet {
         cfg.put("minSec", 45);
         cfg.put("maxSec", 150);
         cfg.put("maxKb", 900);
-        cfg.put("frameSec", 3);
+        cfg.put("frameSec", 1);
+        cfg.put("liveMode", 1);
         try (Connection conn = DBUtil.getConn();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT config_key,config_value FROM exam_runtime_config WHERE config_key LIKE 'monitor_%'")) {
@@ -96,7 +111,8 @@ public class MonitorCaptureServlet extends BaseServlet {
                 else if ("monitor_capture_min_sec".equals(k)) cfg.put("minSec", parseIntSafe(v, 45));
                 else if ("monitor_capture_max_sec".equals(k)) cfg.put("maxSec", parseIntSafe(v, 150));
                 else if ("monitor_capture_max_kb".equals(k)) cfg.put("maxKb", parseIntSafe(v, 900));
-                else if ("monitor_share_frame_sec".equals(k)) cfg.put("frameSec", parseIntSafe(v, 3));
+                else if ("monitor_share_frame_sec".equals(k)) cfg.put("frameSec", Math.max(1, parseIntSafe(v, 1)));
+                else if ("monitor_live_mode".equals(k)) cfg.put("liveMode", parseIntSafe(v, 1));
             }
         } catch (Exception ignored) {}
         return cfg;
@@ -133,6 +149,7 @@ public class MonitorCaptureServlet extends BaseServlet {
         m.put("lastCaptureId", null);
         m.put("lastCaptureAt", null);
         m.put("captureCount", 0);
+        m.put("liveVersion", LiveFrameStore.version(examId, studentId));
         try (Connection conn = DBUtil.getConn();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT * FROM exam_monitor_share_state WHERE exam_id=? AND student_id=?")) {
@@ -188,6 +205,27 @@ public class MonitorCaptureServlet extends BaseServlet {
         }
     }
 
+    /** 校验并解码 JPEG 实时帧/抓拍帧 */
+    private byte[] decodeJpeg(HttpServletRequest req, int maxKb) {
+        String imageData = param(req, "imageData", "");
+        int comma = imageData.indexOf(',');
+        if (imageData.startsWith("data:") && comma > 0) imageData = imageData.substring(comma + 1);
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(imageData);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("图片数据格式不正确");
+        }
+        int maxBytes = maxKb * 1024;
+        if (bytes.length < 32 || bytes.length > maxBytes) {
+            throw new IllegalArgumentException("图片体积超出限制（最大 " + maxKb + " KB）");
+        }
+        if (bytes[0] != (byte) 0xFF || bytes[1] != (byte) 0xD8 || bytes[2] != (byte) 0xFF) {
+            throw new IllegalArgumentException("仅支持 JPEG 格式画面");
+        }
+        return bytes;
+    }
+
     // ---------------- 学生端 ----------------
 
     private void studentSignal(HttpServletRequest req, HttpServletResponse resp, User student) throws IOException {
@@ -199,12 +237,14 @@ public class MonitorCaptureServlet extends BaseServlet {
         data.put("policy", policy());
         data.put("state", state(examId, student.getId()));
         data.put("signal", null);
-        // 广播指令 student_id=0 持续可见，由考生端本地记录已处理 id 去重
+        // 只下发本次进入考试之后产生的新指令，避免历史强制交卷指令误锁新会话
+        int afterId = intParam(req, "afterId", 0);
         String sql = "SELECT * FROM exam_monitor_signal WHERE exam_id=? AND (student_id=0 OR student_id=?) "
-                + "ORDER BY id DESC LIMIT 1";
+                + "AND id > ?" + (afterId > 0 ? "" : " AND cmd <> 'FORCE_SUBMIT'")
+                + " ORDER BY id DESC LIMIT 1";
         try (Connection conn = DBUtil.getConn();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, examId); ps.setInt(2, student.getId());
+            ps.setInt(1, examId); ps.setInt(2, student.getId()); ps.setInt(3, afterId);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 Map<String, Object> sig = new LinkedHashMap<>();
@@ -229,78 +269,23 @@ public class MonitorCaptureServlet extends BaseServlet {
         ok(resp, data);
     }
 
-    private void studentFrame(HttpServletRequest req, HttpServletResponse resp, User student) throws IOException {
+    /**
+     * 学生端实时帧推送：只更新服务端内存中的最新画面，供老师端实时预览。
+     * 不写 exam_monitor_capture、不写图片文件、不写抓拍计数，抓拍完全由老师端自行截取。
+     */
+    private void studentLiveFrame(HttpServletRequest req, HttpServletResponse resp, User student) throws IOException {
         int examId = intParam(req, "examId", 0);
         if (examId <= 0) { fail(resp, "缺少考试编号", 400); return; }
         Map<String, Object> cfg = config();
-        if (!Boolean.TRUE.equals(cfg.get("enabled"))) { fail(resp, "屏幕抓拍功能已由考务关闭", 403); return; }
-        String source = param(req, "source", "SCREEN");
-        String trigger = param(req, "triggerType", "RANDOM");
-        if (!"SCREEN".equals(source) && !"CAMERA".equals(source)) source = "SCREEN";
-        if (!trigger.matches("RANDOM|TEACHER|SHARE|MANUAL")) trigger = "RANDOM";
-        String imageData = param(req, "imageData", "");
-        int comma = imageData.indexOf(',');
-        if (imageData.startsWith("data:") && comma > 0) imageData = imageData.substring(comma + 1);
-        byte[] bytes;
-        try {
-            bytes = Base64.getDecoder().decode(imageData);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("图片数据格式不正确");
-        }
-        int maxBytes = parseIntSafe(String.valueOf(cfg.get("maxKb")), 900) * 1024;
-        if (bytes.length < 32 || bytes.length > maxBytes) {
-            throw new IllegalArgumentException("图片体积超出限制（最大 " + cfg.get("maxKb") + " KB）");
-        }
-        if (bytes[0] != (byte) 0xFF || bytes[1] != (byte) 0xD8 || bytes[2] != (byte) 0xFF) {
-            throw new IllegalArgumentException("仅支持 JPEG 格式抓拍画面");
-        }
-        String day = new SimpleDateFormat("yyyyMMdd").format(new Date());
-        String filename = "c_" + System.currentTimeMillis() + "_" + random.nextInt(100000) + ".jpg";
-        String rel = "captures/e" + examId + "/s" + student.getId() + "/" + day + "/" + filename;
-        File dir = new File(req.getServletContext().getRealPath("/") + "uploads/" + rel.substring(0, rel.lastIndexOf('/')));
-        if (!dir.exists() && !dir.mkdirs()) { fail(resp, "无法创建抓拍存储目录", 500); return; }
-        try {
-            Files.write(new File(dir, filename).toPath(), bytes);
-        } catch (Exception e) {
-            fail(resp, "抓拍图片写入失败", 500); return;
-        }
-        int signalId = intParam(req, "signalId", 0);
-        long clientTs = 0;
-        try { clientTs = Long.parseLong(param(req, "clientTs", "0")); } catch (Exception ignored) {}
-        String deviceId = param(req, "deviceId", "");
-        String fp = AdmissionService.deviceFingerprint(req, deviceId);
-        String ip = LogUtil.clientIp(req);
-        int captureId = -1;
-        try (Connection conn = DBUtil.getConn();
-             PreparedStatement ps = conn.prepareStatement(
-                     "INSERT INTO exam_monitor_capture(exam_id,student_id,source,trigger_type,signal_id,"
-                     + "image_path,image_size,device_id,device_fp,ip,client_ts,created_at) "
-                     + "VALUES(?,?,?,?,?,?,?,?,?,?,?,NOW())", PreparedStatement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, examId);
-            ps.setInt(2, student.getId());
-            ps.setString(3, source);
-            ps.setString(4, trigger);
-            if (signalId > 0) ps.setInt(5, signalId); else ps.setNull(5, java.sql.Types.INTEGER);
-            ps.setString(6, "uploads/" + rel);
-            ps.setInt(7, bytes.length);
-            ps.setString(8, deviceId);
-            ps.setString(9, fp);
-            ps.setString(10, ip);
-            if (clientTs > 0) ps.setLong(11, clientTs); else ps.setNull(11, java.sql.Types.BIGINT);
-            ps.executeUpdate();
-            ResultSet keys = ps.getGeneratedKeys();
-            if (keys.next()) captureId = keys.getInt(1);
-        } catch (Exception e) {
-            fail(resp, "抓拍留痕入库失败", 500); return;
-        }
-        upsertState(examId, student.getId(), "SHARING", null, null, null, captureId, true);
-        AdmissionService.audit(examId, student.getId(), "SCREEN_CAPTURE", "CLIENT", 0,
-                "MANUAL_REVIEW", fp, ip, "抓拍编号：" + captureId + "，来源：" + source + "，触发：" + trigger + "（需人工复核）");
+        if (!Boolean.TRUE.equals(cfg.get("enabled"))) { fail(resp, "实时屏幕共享已由考务关闭", 403); return; }
+        int maxKb = Math.min(parseIntSafe(String.valueOf(cfg.get("maxKb")), 900), 350);
+        byte[] bytes = decodeJpeg(req, maxKb);
+        LiveFrameStore.update(examId, student.getId(), bytes);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("captureId", captureId);
+        result.put("version", LiveFrameStore.version(examId, student.getId()));
         result.put("size", bytes.length);
-        result.put("createdAt", new Date());
-        ok(resp, "抓拍已留存", result);
+        result.put("ts", System.currentTimeMillis());
+        ok(resp, result);
     }
 
     private void studentShareStatus(HttpServletRequest req, HttpServletResponse resp, User student) throws IOException {
@@ -309,6 +294,7 @@ public class MonitorCaptureServlet extends BaseServlet {
         if (examId <= 0 || !status.matches("IDLE|REQUESTED|SHARING|DECLINED|STOPPED")) {
             fail(resp, "参数错误", 400); return;
         }
+        if ("STOPPED".equals(status) || "DECLINED".equals(status)) LiveFrameStore.clear(examId, student.getId());
         Integer rand = null;
         Integer minSec = null, maxSec = null;
         if ("SHARING".equals(status)) rand = intParam(req, "randomEnabled", 0);
@@ -335,8 +321,8 @@ public class MonitorCaptureServlet extends BaseServlet {
         }
         String fp = AdmissionService.deviceFingerprint(req, param(req, "deviceId", ""));
         AdmissionService.audit(examId, student.getId(), "SCREEN_SHARE", "CLIENT",
-                "DECLINED".equals(status) ? 1 : 0, "MANUAL_REVIEW", fp, LogUtil.clientIp(req),
-                "考生屏幕共享状态：" + status + "（授权结果留痕，不直接认定违规）");
+                0, "LOG", fp, LogUtil.clientIp(req),
+                "考务实时屏幕共享授权状态：" + status + "（正常考务流程留痕，不计入违规或风险分）");
         ok(resp, state(examId, student.getId()));
     }
 
@@ -360,6 +346,77 @@ public class MonitorCaptureServlet extends BaseServlet {
         ok(resp, "已回执");
     }
 
+    // ---------------- 实时共享信令（WebRTC） ----------------
+
+    private void rtcPost(HttpServletRequest req, HttpServletResponse resp, User user, boolean isStudent) throws IOException {
+        int examId = intParam(req, "examId", 0);
+        int toUser = intParam(req, "toUser", 0);
+        String type = param(req, "type", "").toUpperCase();
+        String payload = param(req, "payload", "");
+        if (examId <= 0 || toUser <= 0 || !type.matches("OFFER|ANSWER|ICE|BYE")) {
+            fail(resp, "实时共享信令参数错误", 400); return;
+        }
+        if (payload.length() > 30000) { fail(resp, "信令内容过长", 400); return; }
+        if (!isStudent) checkStaffPermission(req, user, examId, req.getServletPath().startsWith("/api/admin/"));
+        User target = userDao.findById(toUser);
+        if (target == null || target.getRole() == null) { fail(resp, "信令接收人不存在", 400); return; }
+        int targetRole = target.getRole();
+        if (isStudent && targetRole == 3) { fail(resp, "信令接收人无效", 400); return; }
+        if (!isStudent && targetRole != 3) { fail(resp, "信令接收人不是考生", 400); return; }
+        int id = -1;
+        try (Connection conn = DBUtil.getConn();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO exam_rtc_signal(exam_id,from_user,to_user,type,payload,created_at) "
+                     + "VALUES(?,?,?,?,?,NOW())", PreparedStatement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, examId);
+            ps.setInt(2, user.getId());
+            ps.setInt(3, toUser);
+            ps.setString(4, type);
+            ps.setString(5, payload);
+            ps.executeUpdate();
+            ResultSet keys = ps.getGeneratedKeys();
+            if (keys.next()) id = keys.getInt(1);
+        } catch (Exception e) {
+            fail(resp, "写入实时共享信令失败", 500); return;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("signalId", id);
+        result.put("type", type);
+        ok(resp, result);
+    }
+
+    private void rtcPull(HttpServletRequest req, HttpServletResponse resp, User user, boolean isStudent) throws IOException {
+        int examId = intParam(req, "examId", 0);
+        int afterId = intParam(req, "afterId", 0);
+        if (examId <= 0) { fail(resp, "缺少考试编号", 400); return; }
+        if (!isStudent) checkStaffPermission(req, user, examId, req.getServletPath().startsWith("/api/admin/"));
+        List<Map<String, Object>> messages = new ArrayList<>();
+        try (Connection conn = DBUtil.getConn();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT * FROM exam_rtc_signal WHERE exam_id=? AND to_user=? AND id>? "
+                     + "ORDER BY id ASC LIMIT 30")) {
+            ps.setInt(1, examId);
+            ps.setInt(2, user.getId());
+            ps.setInt(3, afterId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", rs.getInt("id"));
+                m.put("fromUser", rs.getInt("from_user"));
+                m.put("toUser", rs.getInt("to_user"));
+                m.put("type", rs.getString("type"));
+                m.put("payload", rs.getString("payload"));
+                m.put("createdAt", rs.getTimestamp("created_at"));
+                messages.add(m);
+            }
+        } catch (Exception e) {
+            fail(resp, "读取实时共享信令失败", 500); return;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("messages", messages);
+        ok(resp, result);
+    }
+
     // ---------------- 教师 / 管理员 ----------------
 
     private void checkStaffPermission(HttpServletRequest req, User staff, int examId, boolean admin) {
@@ -370,13 +427,94 @@ public class MonitorCaptureServlet extends BaseServlet {
         if (!scoreDao.isExamOwnedByTeacher(examId, staff.getId())) throw new SecurityException("无权监控该考试");
     }
 
+    /** 读取学生端内存中的最新实时帧（纯预览，不查抓拍表） */
+    private void staffLiveFrame(HttpServletRequest req, HttpServletResponse resp, User staff, boolean admin) throws IOException {
+        int examId = intParam(req, "examId", 0);
+        int studentId = intParam(req, "studentId", 0);
+        checkStaffPermission(req, staff, examId, admin);
+        if (studentId <= 0) { fail(resp, "缺少考生编号", 400); return; }
+        LiveFrameStore.Frame frame = LiveFrameStore.get(examId, studentId);
+        if (frame == null) { fail(resp, "暂无实时画面", 404); return; }
+        resp.setContentType("image/jpeg");
+        resp.setHeader("Cache-Control", "no-store, private");
+        resp.setHeader("X-Live-Version", String.valueOf(frame.version));
+        resp.setContentLength(frame.jpeg.length);
+        resp.getOutputStream().write(frame.jpeg);
+    }
+
+    /**
+     * 老师端从实时画面自行抓拍并留痕：只有老师/管理员点击抓拍（或老师端定时抓拍）才会调用，
+     * 学生端无法触发本接口，抓拍记录清晰标注 TAGGER/老师端来源。
+     */
+    private void teacherCapture(HttpServletRequest req, HttpServletResponse resp, User staff, boolean admin) throws IOException {
+        int examId = intParam(req, "examId", 0);
+        int studentId = intParam(req, "studentId", 0);
+        checkStaffPermission(req, staff, examId, admin);
+        if (studentId <= 0) { fail(resp, "缺少考生编号", 400); return; }
+        Map<String, Object> cfg = config();
+        if (!Boolean.TRUE.equals(cfg.get("enabled"))) { fail(resp, "抓拍留痕功能已由考务关闭", 403); return; }
+        String source = param(req, "source", "SCREEN");
+        String trigger = param(req, "triggerType", "TEACHER");
+        if (!"SCREEN".equals(source) && !"CAMERA".equals(source) && !"SNAPSHOT".equals(source)) source = "SCREEN";
+        if (!"TEACHER".equals(trigger) && !"RANDOM".equals(trigger)) trigger = "TEACHER";
+        int maxKb = parseIntSafe(String.valueOf(cfg.get("maxKb")), 900);
+        byte[] bytes = decodeJpeg(req, maxKb);
+
+        String day = new SimpleDateFormat("yyyyMMdd").format(new Date());
+        String filename = "c_" + System.currentTimeMillis() + "_" + random.nextInt(100000) + ".jpg";
+        String rel = "captures/e" + examId + "/s" + studentId + "/" + day + "/" + filename;
+        File dir = new File(req.getServletContext().getRealPath("/") + "uploads/" + rel.substring(0, rel.lastIndexOf('/')));
+        if (!dir.exists() && !dir.mkdirs()) { fail(resp, "无法创建抓拍存储目录", 500); return; }
+        try {
+            Files.write(new File(dir, filename).toPath(), bytes);
+        } catch (Exception e) {
+            fail(resp, "抓拍图片写入失败", 500); return;
+        }
+        String fp = AdmissionService.deviceFingerprint(req, "");
+        String ip = LogUtil.clientIp(req);
+        int captureId = -1;
+        try (Connection conn = DBUtil.getConn();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO exam_monitor_capture(exam_id,student_id,source,trigger_type,signal_id,"
+                     + "image_path,image_size,device_id,device_fp,ip,client_ts,created_at) "
+                     + "VALUES(?,?,?,?,NULL,?,?,?,?,?,?,NOW())", PreparedStatement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, examId);
+            ps.setInt(2, studentId);
+            ps.setString(3, source);
+            ps.setString(4, trigger);
+            ps.setString(5, "uploads/" + rel);
+            ps.setInt(6, bytes.length);
+            ps.setString(7, "STAFF");
+            ps.setString(8, fp);
+            ps.setString(9, ip);
+            ps.setLong(10, System.currentTimeMillis());
+            ps.executeUpdate();
+            ResultSet keys = ps.getGeneratedKeys();
+            if (keys.next()) captureId = keys.getInt(1);
+        } catch (Exception e) {
+            fail(resp, "抓拍留痕入库失败", 500); return;
+        }
+        upsertState(examId, studentId, null, null, null, null, captureId, true);
+        AdmissionService.audit(examId, studentId, "SCREEN_CAPTURE", "STAFF", 0,
+                "LOG", fp, ip, "老师端从实时共享画面主动抓拍，抓拍编号：" + captureId
+                + "，来源：" + source + "，触发：" + trigger
+                + "（正常考务留痕，仅用于人工复核，不计入违规）");
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("captureId", captureId);
+        result.put("studentId", studentId);
+        result.put("imageUrl", req.getContextPath() + CTX_IMAGE_PREFIX + "?id=" + captureId);
+        result.put("size", bytes.length);
+        result.put("createdAt", new Date());
+        ok(resp, "老师端抓拍已留存", result);
+    }
+
     private void staffOverview(HttpServletRequest req, HttpServletResponse resp, User staff, boolean admin) throws IOException {
         int examId = intParam(req, "examId", 0);
         checkStaffPermission(req, staff, examId, admin);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("config", config());
         data.put("policy", policy());
-        String base = CTX_IMAGE_PREFIX;
+        String base = req.getContextPath() + CTX_IMAGE_PREFIX;
         try (Connection conn = DBUtil.getConn()) {
             Map<String, Object> states = new LinkedHashMap<>();
             try (PreparedStatement ps = conn.prepareStatement(
@@ -385,8 +523,9 @@ public class MonitorCaptureServlet extends BaseServlet {
                 ps.setInt(1, examId);
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
+                    int sid = rs.getInt("student_id");
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("studentId", rs.getInt("student_id"));
+                    m.put("studentId", sid);
                     m.put("username", rs.getString("username"));
                     m.put("realName", rs.getString("real_name"));
                     m.put("status", rs.getString("status"));
@@ -396,8 +535,9 @@ public class MonitorCaptureServlet extends BaseServlet {
                     m.put("lastCaptureId", rs.getObject("last_capture_id"));
                     m.put("lastCaptureAt", rs.getTimestamp("last_capture_at"));
                     m.put("captureCount", rs.getInt("capture_count"));
+                    m.put("liveVersion", LiveFrameStore.version(examId, sid));
                     m.put("updatedAt", rs.getTimestamp("updated_at"));
-                    states.put(String.valueOf(rs.getInt("student_id")), m);
+                    states.put(String.valueOf(sid), m);
                 }
             }
             data.put("states", states);
@@ -456,57 +596,38 @@ public class MonitorCaptureServlet extends BaseServlet {
         ok(resp, data);
     }
 
-    private static final String CTX_IMAGE_PREFIX = "/api/common/captureImage";
-
     private void staffSignal(HttpServletRequest req, HttpServletResponse resp, User staff, boolean admin) throws IOException {
         int examId = intParam(req, "examId", 0);
         int studentId = intParam(req, "studentId", 0);
         String cmd = param(req, "cmd", "");
         checkStaffPermission(req, staff, examId, admin);
-        if (!cmd.matches("REQUEST_SHARE|CAPTURE_NOW|START_RANDOM|STOP_RANDOM|STOP_SHARE")) {
-            fail(resp, "不支持的监控指令：" + cmd, 400); return;
+        if (!cmd.matches("REQUEST_SHARE|STOP_SHARE")) {
+            fail(resp, "不支持的监控指令：" + cmd
+                    + "；抓拍请在实时画面中由老师端自行截取", 400);
+            return;
         }
-        Map<String, Object> cfg = config();
-        int minSec = intParam(req, "minSec", parseIntSafe(String.valueOf(cfg.get("minSec")), 45));
-        int maxSec = intParam(req, "maxSec", parseIntSafe(String.valueOf(cfg.get("maxSec")), 150));
-        if (minSec < 10) minSec = 10;
-        if (minSec > 600) minSec = 600;
-        if (maxSec < minSec) maxSec = minSec + 30;
-        if (maxSec > 900) maxSec = 900;
-        String paramsJson = "{\"minSec\":" + minSec + ",\"maxSec\":" + maxSec + "}";
         int id = -1;
         try (Connection conn = DBUtil.getConn();
              PreparedStatement ps = conn.prepareStatement(
                      "INSERT INTO exam_monitor_signal(exam_id,student_id,cmd,params_json,status,created_by,created_at) "
-                     + "VALUES(?,?,?,?,?,?,NOW())", PreparedStatement.RETURN_GENERATED_KEYS)) {
+                     + "VALUES(?,?,?,'{}',?,?,NOW())", PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, examId);
             ps.setInt(2, studentId);
             ps.setString(3, cmd);
-            ps.setString(4, paramsJson);
-            ps.setInt(5, 0);
-            ps.setInt(6, staff.getId());
+            ps.setInt(4, 0);
+            ps.setInt(5, staff.getId());
             ps.executeUpdate();
             ResultSet keys = ps.getGeneratedKeys();
             if (keys.next()) id = keys.getInt(1);
         } catch (Exception e) {
             fail(resp, "下发监考指令失败", 500); return;
         }
-        // 教师/管理员直接设置本场随机抓拍状态，保证监控页即时反馈
-        if ("START_RANDOM".equals(cmd)) {
-            if (studentId > 0) upsertState(examId, studentId, null, 1, minSec, maxSec, null, false);
-        } else if ("STOP_RANDOM".equals(cmd)) {
-            if (studentId > 0) upsertState(examId, studentId, null, 0, null, null, null, false);
-        }
-        AdmissionService.audit(examId, studentId, "MONITOR_SIGNAL", "SERVER", 0, "MANUAL_REVIEW",
-                null, LogUtil.clientIp(req), "下发监考指令：" + cmd + (studentId == 0 ? "（全体考生）" : "") + "，参数：" + paramsJson);
-        Map<String, Object> pObj = new LinkedHashMap<>();
-        pObj.put("minSec", minSec);
-        pObj.put("maxSec", maxSec);
+        AdmissionService.audit(examId, studentId, "MONITOR_SIGNAL", "SERVER", 0, "LOG",
+                null, LogUtil.clientIp(req), "下发正常考务实时监控指令：" + cmd
+                + (studentId == 0 ? "（全体考生）" : "") + "（不计入考生违规或风险分）");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("signalId", id);
         result.put("cmd", cmd);
-        result.put("params", pObj);
-        result.put("paramsJson", paramsJson);
         ok(resp, "指令已下发，等待考生端响应", result);
     }
 

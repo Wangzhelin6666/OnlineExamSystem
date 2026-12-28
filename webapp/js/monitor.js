@@ -54,8 +54,13 @@
         if (window.MonitorProctor) MonitorProctor.renderStudentCells();
     }
     window.forceSubmit = async function (examId, studentId) {
-        if (!await confirmBox('确认强制该学生交卷？系统将按当前已保存答案立即判分。')) return;
-        try { await api('/api/teacher/forceSubmit', { examId: examId, studentId: studentId }); toast('已强制交卷'); load(); }
+        if (!await confirmBox('确认强制该学生交卷？学生端将立即锁定答题，按当前已保存答案自动判分。')) return;
+        try {
+            await api('/api/teacher/forceSubmit', { examId: examId, studentId: studentId });
+            toast('已强制交卷，学生端答题已锁定');
+            load();
+            if (window.MonitorProctor) MonitorProctor.refresh();
+        }
         catch (e) { toast(e.message, 'error'); }
     };
     sel.onchange = function () {

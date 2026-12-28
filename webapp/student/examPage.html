@@ -25,7 +25,7 @@
 <script src="../js/common.js?v=3.0"></script>
 <script src="../js/examTimer.js"></script>
 <script src="../js/examOfflineStore.js"></script>
-<script src="../js/examProctor.js?v=3.1"></script>
+<script src="../js/examProctor.js?v=3.6"></script>
 <script>
 const TYPE_TEXT = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题', 5: '填空题', 6: '编程题' };
 const TYPE_GROUPS = [
@@ -36,7 +36,7 @@ let examId = Number(new URLSearchParams(location.search).get('examId') || 0);
 let exam = null, questions = [], answers = {}, resumeInfo = null;
 let currentIndex = 0, timerHandle = null, submitting = false, flushing = false, retryTimer = null;
 let autoSaveInterval = null, violationCount = 0, lastViolationAt = {};
-let deviceId = '', serverSeq = 0, frozen = false, profile = null, flushTimer = null, pendingCount = 0;
+let deviceId = '', serverSeq = 0, signalBaseline = 0, frozen = false, forceLocked = false, profile = null, flushTimer = null, pendingCount = 0;
 let heartbeatTimer = null, watermarkTimer = null;
 const marked = new Set();
 
@@ -280,6 +280,9 @@ async function submitExam(auto) {
 
 async function recordViolation(type, detail) {
     if (submitting || !exam || exam.antiCheat !== 1) return;
+    // 老师请求屏幕共享的授权弹窗与浏览器系统选择框属于正常考务流程，不计入违规/作弊
+    if (window.ExamProctor && (ExamProctor.isConsentActive()
+            || (type === 'BLUR' && ExamProctor.isActive()))) return;
     const now = Date.now();
     if (lastViolationAt[type] && now - lastViolationAt[type] < 1800) return;
     lastViolationAt[type] = now;
@@ -358,6 +361,14 @@ function bindHeartbeat() {
             });
             const res = await r.json();
             if (res.ok && res.data) {
+                if (res.data.forceSubmitted) {
+                    lockForForceSubmit('老师已强制交卷，答题已锁定，试卷已按当前作答自动提交');
+                    return;
+                }
+                if (res.data.submitted) {
+                    lockForForceSubmit('试卷已提交，答题已锁定，请查看成绩');
+                    return;
+                }
                 const risk = res.data.risk || {};
                 if (risk.level >= 2) {
                     const tip = document.getElementById('antiCheatTip');
@@ -383,6 +394,46 @@ function showFrozenNotice() {
     if (box) box.innerHTML = '<div class="exam-frozen">🛑 考务指挥中心已启动答卷冻结应急措施，当前页面已锁定提交，请听从考点现场安排。</div>';
     document.querySelectorAll('#examForm input,#examForm textarea,#saveBtn,#sideSubmitBtn,#submitBtn')
         .forEach(function (el) { el.disabled = true; });
+}
+
+/** 教师强制交卷后：学生端立即锁定全部答题控件，只能交卷/查看成绩 */
+function lockForForceSubmit(message) {
+    if (forceLocked) return;
+    forceLocked = true;
+    submitting = true;
+    frozen = true;
+    if (timerHandle) timerHandle.stop();
+    if (window.ExamProctor) ExamProctor.stop();
+    clearInterval(autoSaveInterval);
+    clearInterval(heartbeatTimer);
+    clearInterval(watermarkTimer);
+    if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+    const resultUrl = CTX + '/student/result.html?examId=' + examId + '&submitted=1';
+    const bar = document.getElementById('examFrozenBar');
+    if (bar) {
+        bar.innerHTML = '<div class="exam-frozen" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">'
+            + '<span>🔒 <b>' + esc(message || '老师已强制交卷') + '</b> · 所有答题区域已锁定，无法再修改或保存答案。</span>'
+            + '<button type="button" class="btn btn-primary btn-sm" id="forceGoResultBtn">交卷并查看成绩</button></div>';
+        const btn = document.getElementById('forceGoResultBtn');
+        if (btn) btn.onclick = function () { location.href = resultUrl; };
+    }
+    const box = document.getElementById('questionBox');
+    const side = document.getElementById('examSide');
+    [box, side].forEach(function (el) {
+        if (el) { el.style.pointerEvents = 'none'; el.style.opacity = '0.65'; }
+    });
+    document.querySelectorAll('#questionBox input,#questionBox textarea,#examSide button,#examSide input,.exam-q-footer button')
+        .forEach(function (el) { el.disabled = true; });
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.id !== 'forceGoResultBtn') {
+            e.preventDefault();
+            e.target.disabled = true;
+        }
+    }, true);
+    setSaveStatus('老师已强制交卷，答题已锁定', 'error');
+    toast(message || '老师已强制交卷', 'error');
+    try { ExamOffline.clearExam(examId).catch(function () {}); } catch (e) {}
+    setTimeout(function () { location.href = resultUrl; }, 3500);
 }
 
 function bindWatermark() {
@@ -436,6 +487,7 @@ async function askSubmit() {
         questions = data.questions;
         resumeInfo = data.resume || {};
         serverSeq = Number(resumeInfo.serverSeq || 0);
+        signalBaseline = Number(data.signalBaseline || 0);
         ExamOffline.setSeqFloor(examId, serverSeq);
         frozen = !!exam.frozen;
         const saved = data.savedAnswers || {};
@@ -499,7 +551,8 @@ async function askSubmit() {
         bindHeartbeat();
         bindWatermark();
         // 考务画面采集：轮询教师指令，考生授权后启用屏幕共享与不定时抓拍
-        ExamProctor.init({ examId: examId, deviceId: deviceId, ctx: CTX });
+        ExamProctor.init({ examId: examId, deviceId: deviceId, ctx: CTX, signalBaseline: signalBaseline });
+        window.onForceSubmit = lockForForceSubmit;
         timerHandle = startTimer(exam.remainingSeconds, function () {
             toast('考试时间到，系统自动交卷', 'error');
             submitExam(true);

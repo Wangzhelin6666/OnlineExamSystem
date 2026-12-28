@@ -754,7 +754,7 @@ CREATE TABLE IF NOT EXISTS `exam_monitor_capture` (
   `id` INT NOT NULL AUTO_INCREMENT COMMENT '抓拍编号',
   `exam_id` INT NOT NULL COMMENT '考试编号',
   `student_id` INT NOT NULL COMMENT '考生编号',
-  `source` VARCHAR(16) NOT NULL DEFAULT 'SCREEN' COMMENT '采集来源：SCREEN/CAMERA',
+  `source` VARCHAR(16) NOT NULL DEFAULT 'SCREEN' COMMENT '采集来源：SCREEN/CAMERA/SNAPSHOT（页面快照）',
   `trigger_type` VARCHAR(16) NOT NULL DEFAULT 'RANDOM' COMMENT '触发方式：RANDOM/TEACHER/SHARE/MANUAL',
   `signal_id` INT DEFAULT NULL COMMENT '关联指令编号',
   `image_path` VARCHAR(255) NOT NULL COMMENT '服务端相对存储路径（脱敏文件名）',
@@ -802,3 +802,37 @@ INSERT IGNORE INTO `exam_runtime_config` (`config_key`, `config_value`, `descrip
 
 INSERT INTO `sys_log` (`user_id`, `username`, `operation`, `content`, `ip`, `create_time`)
 VALUES (1, 'admin', '系统升级', '执行 v3.1 升级：考试监控新增屏幕共享与不定时截图抓拍（考生授权+合规留痕）', '127.0.0.1', NOW());
+
+-- ============================================================
+-- v3.2 增量：实时屏幕共享与老师端抓拍
+-- 共享画面走 WebRTC 实时流（内存帧降级），不写抓拍表；抓拍由老师端自行截取留痕
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS `exam_rtc_signal` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '信令编号',
+  `exam_id` INT NOT NULL COMMENT '考试编号',
+  `from_user` INT NOT NULL COMMENT '发送人编号',
+  `to_user` INT NOT NULL COMMENT '接收人编号',
+  `type` VARCHAR(16) NOT NULL COMMENT 'OFFER/ANSWER/ICE/BYE',
+  `payload` TEXT NOT NULL COMMENT 'SDP 或 ICE 候选 JSON',
+  `created_at` DATETIME NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_rtc_pull` (`exam_id`, `to_user`, `id`),
+  KEY `idx_rtc_exam_time` (`exam_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实时屏幕共享 WebRTC 信令表';
+
+UPDATE `exam_compliance_policy`
+SET `policy_name` = '实时屏幕共享与老师端抓拍',
+    `capture_scope` = '实时屏幕共享须考生主动授权；共享画面仅作实时预览不自动留痕，老师端按需自行抓拍复核',
+    `consent_text` = '本人知悉并同意：考试期间经本人授权的屏幕共享画面仅用于老师端实时监考，老师端可按需自行抓拍留痕。'
+WHERE `policy_key` = 'SCREEN_CAPTURE';
+
+UPDATE `exam_runtime_config`
+SET `config_value` = '1', `description` = '实时共享降级帧间隔(秒)，仅在 WebRTC 不可用时用于实时预览'
+WHERE `config_key` = 'monitor_share_frame_sec';
+
+INSERT IGNORE INTO `exam_runtime_config` (`config_key`, `config_value`, `description`) VALUES
+('monitor_live_mode', '1', '实时共享模式：1=WebRTC 实时流+内存帧降级，0=仅内存实时帧');
+
+INSERT INTO `sys_log` (`user_id`, `username`, `operation`, `content`, `ip`, `create_time`)
+VALUES (1, 'admin', '系统升级', '执行 v3.2 升级：屏幕共享改为实时流（WebRTC+内存帧降级），抓拍改由老师端从实时画面自行截取', '127.0.0.1', NOW());

@@ -249,12 +249,23 @@ public class ExamPageServlet extends BaseServlet {
                 deviceFp, ip, "准入通过，考点批次 " + resume.get("batchNo")
                         + "，服务端已保存事件序号 " + maxSeq + "，设备指纹 " + deviceFp);
 
+        // 本次进入考试时的监考指令基线：只消费进入之后新下发的指令，不重放历史强制交卷
+        int signalBaseline = 0;
+        try (java.sql.Connection conn = com.exam.util.DBUtil.getConn();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                     "SELECT MAX(id) FROM exam_monitor_signal WHERE exam_id=? AND (student_id=0 OR student_id=?)")) {
+            ps.setInt(1, examId); ps.setInt(2, student.getId());
+            java.sql.ResultSet rs = ps.executeQuery();
+            if (rs.next()) signalBaseline = rs.getInt(1);
+        } catch (Exception ignored) {}
+
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("exam", examInfo);
         data.put("questions", questions);
         data.put("savedAnswers", saved);
         data.put("answerMeta", answerMeta);
         data.put("resume", resume);
+        data.put("signalBaseline", signalBaseline);
         ok(resp, data);
     }
 
