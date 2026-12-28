@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>组织架构配置 - 在线考试系统</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.org-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.org-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.org-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px}
+.org-kpi .l{font-size:12px;color:#64748b}
+.org-kpi .v{font-size:24px;color:#1e4fa8;font-weight:700;margin-top:2px}
+.hq-card{border:1px solid #ddd6fe;border-left:4px solid #7c3aed;border-radius:10px;padding:14px;background:#faf9ff;margin-bottom:12px}
+.region-card{border:1px solid #bfdbfe;border-left:4px solid #2563eb;border-radius:8px;padding:12px;background:#f8fbff;margin:10px 0}
+.site-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:9px 12px;margin:6px 0}
+.site-row .meta{font-size:12px;color:#64748b;margin-top:2px}
+.org-empty{text-align:center;padding:42px 20px;color:#64748b}
+.org-empty h3{color:#0f172a;margin-bottom:6px}
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;margin-left:6px}
+.tag-hq{background:#ede9fe;color:#6d28d9}
+.tag-region{background:#dbeafe;color:#1d4ed8}
+.tag-site{background:#dcfce7;color:#15803d}
+.btn-xs{padding:3px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+<header class="topbar" id="topbar"></header>
+<main class="content">
+<div class="filter-bar org-head">
+    <button class="btn btn-primary btn-sm" onclick="openOrg('region',1)">+ 新增总部</button>
+    <button class="btn btn-secondary btn-sm" onclick="openOrg('region',2)">+ 新增考区</button>
+    <button class="btn btn-secondary btn-sm" onclick="openOrg('site')">+ 新增考点</button>
+    <a class="btn btn-secondary btn-sm" href="command.html">前往指挥巡考中心</a>
+    <button class="btn btn-secondary btn-sm" onclick="load()">刷新</button>
+</div>
+<div class="alert alert-info">本系统不预置演示组织架构。总部、考区与考点由管理员按真实考务需要自行配置，配置结果实时持久化到 exam_region / exam_site，并写入只追加审计链（ORG_*）。删除前会校验下级节点、考生分配与应急记录，避免产生悬空引用。</div>
+<div class="org-kpis" id="kpis"></div>
+<div class="card"><div class="card-header"><h3>总部 — 考区 — 考点配置树</h3></div><div class="card-body" id="tree"></div></div>
+<div class="card"><div class="card-header"><h3>组织架构变更审计（最近 8 条）</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="orgAudit"></table></div></div></div>
+</main></div></div>
+<script src="../js/common.js?v=3.4"></script>
+<script>
+let org = null;
+const STATUS = {0:'停用',1:'正常',2:'应急'};
+function badge(status){
+    return '<span class="badge ' + (status===1?'badge-success':(status===2?'badge-warning':'badge-muted')) + '">' + (STATUS[status]||'未知') + '</span>';
+}
+async function load(){
+    org = await api('/api/admin/org', {}, 'GET');
+    const c = org.counts;
+    document.getElementById('kpis').innerHTML = [
+        ['总部', c.headquarters, 'level=1 且启用'],
+        ['考区', c.regions, 'level=2 且启用'],
+        ['考点', c.enabledSites + ' / ' + c.sites, '启用 / 已配置总数'],
+        ['未分配考点考生', c.unassignedCandidates, '可在考生资格中分配考点']
+    ].map(([l,v,tip]) => '<div class="org-kpi"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="l">'+tip+'</div></div>').join('');
+    const roots = (org.tree && org.tree.roots) || [];
+    if (!roots.length && !(org.tree && org.tree.orphans && org.tree.orphans.length)) {
+        document.getElementById('tree').innerHTML = '<div class="org-empty"><h3>尚未配置组织架构</h3>'
+            + '<p>点击上方「新增总部」开始按真实考务层级配置，系统不会自动填充演示机构。</p></div>';
+    } else {
+        document.getElementById('tree').innerHTML = roots.map(hq => {
+            const children = hq.children || [];
+            const hqSites = hq.siteNodes || [];
+            return '<div class="hq-card"><div style="display:flex;justify-content:space-between;align-items:center">'
+                + '<div><b>' + esc(hq.name) + '</b><span class="tag tag-hq">总部</span>' + badge(hq.status)
+                + '<div class="meta">' + esc(hq.code) + ' · ' + esc(hq.province||'-') + ' · 负责人 ' + esc(hq.manager||'-') + '</div></div>'
+                + '<div><button class="btn btn-secondary btn-xs" onclick="openOrg(\'region\',1,'+hq.id+')">编辑</button> '
+                + '<button class="btn btn-secondary btn-xs" onclick="toggleStatus(\'region\','+hq.id+','+hq.status+')">'+(hq.status===1?'停用':'启用')+'</button> '
+                + '<button class="btn btn-secondary btn-xs" onclick="removeOrg(\'region\','+hq.id+')">删除</button></div></div>'
+                + (children.length ? children.map(r => renderRegion(r)).join('') : '<div class="meta" style="padding:10px 0">该总部下暂无考区，可点击「新增考区」添加。</div>')
+                + (hqSites.length ? '<div class="meta" style="color:#dc2626">存在未挂靠考区的考点：' + hqSites.map(s=>esc(s.site_name)).join('、') + '</div>' : '')
+                + '</div>';
+        }).join('')
+        + ((org.tree.orphans||[]).length ? '<div class="alert alert-warning">存在上级缺失的孤立节点：'
+            + org.tree.orphans.map(o=>esc(o.name||o.site_name)).join('、') + '，请编辑其上级关系。</div>' : '');
+    }
+    try {
+        const pc = await api('/api/admin/privacyCenter?view=chain&limit=300', {}, 'GET');
+        const rows = ((pc && pc.chain) || []).filter(x => String(x.action_type||'').indexOf('ORG_')===0).slice(0,8);
+        document.getElementById('orgAudit').innerHTML = '<thead><tr><th>服务端时间</th><th>动作</th><th>对象</th><th>操作人</th><th>变更摘要</th><th>哈希链校验</th></tr></thead><tbody>'
+            + (rows.length ? rows.map(r => '<tr><td>'+fmt(r.server_time)+'</td><td>'+esc(r.action_type)+'</td><td>'+esc(r.object_type)+' #'+esc(r.object_id)+'</td><td>'+esc(r.operator)+'</td><td>'+esc((r.after_summary||'').slice(0,110))+'</td><td>'+esc((r.hash_value||'').slice(0,12))+'…</td></tr>').join('')
+                : '<tr><td colspan="6" class="empty">暂无组织配置变更</td></tr>') + '</tbody>';
+    } catch(e) {
+        document.getElementById('orgAudit').innerHTML = '<tbody><tr><td colspan="6" class="empty">审计链暂不可读</td></tr></tbody>';
+    }
+}
+function renderRegion(r){
+    const sites = r.siteNodes || [];
+    return '<div class="region-card"><div style="display:flex;justify-content:space-between;align-items:center">'
+        + '<div><b>'+esc(r.name)+'</b><span class="tag tag-region">考区</span>'+badge(r.status)
+        + '<div class="meta">'+esc(r.code)+' · '+esc(r.province||'-')+' · 负责人 '+esc(r.manager||'-')+' · 考点 '+sites.length+'</div></div>'
+        + '<div><button class="btn btn-secondary btn-xs" onclick="openOrg(\'region\',2,'+r.id+')">编辑</button> '
+        + '<button class="btn btn-secondary btn-xs" onclick="toggleStatus(\'region\','+r.id+','+r.status+')">'+(r.status===1?'停用':'启用')+'</button> '
+        + '<button class="btn btn-secondary btn-xs" onclick="removeOrg(\'region\','+r.id+')">删除</button></div></div>'
+        + (sites.length ? sites.map(s => renderSite(s)).join('')
+            : '<div class="meta" style="padding:6px 0">该考区下暂无考点，可点击「新增考点」添加。</div>')
+        + '</div>';
+}
+function renderSite(s){
+    return '<div class="site-row"><div><b>'+esc(s.site_name)+'</b><span class="tag tag-site">考点</span>'+badge(s.status)
+        + '<div class="meta">'+esc(s.site_code)+' · '+esc(s.province||'')+esc(s.city||'')+' · '+esc(s.address||'-')
+        + ' · 机位 '+s.capacity+' · 出口 '+s.bandwidth_mbps+' Mbps · 离线包 '+(s.offline_enabled===1?'支持':'关闭')+'</div></div>'
+        + '<div><button class="btn btn-secondary btn-xs" onclick="openOrg(\'site\',0,'+s.id+')">编辑</button> '
+        + '<button class="btn btn-secondary btn-xs" onclick="toggleStatus(\'site\','+s.id+','+s.status+')">'+(s.status===1?'停用':'启用')+'</button> '
+        + '<button class="btn btn-secondary btn-xs" onclick="removeOrg(\'site\','+s.id+')">删除</button></div></div>';
+}
+function openOrg(kind, level, id){
+    const regions = org.regions || [], sites = org.sites || [];
+    const cur = kind==='site' ? sites.find(x=>x.id===id) : regions.find(x=>x.id===id);
+    const hqs = regions.filter(r=>r.level===1 && r.status===1);
+    const area = regions.filter(r=>r.level===2 && r.status===1);
+    let body = '';
+    if (kind==='region') {
+        const isHq = level===1;
+        body = '<div class="form-row"><div class="form-group"><label>编码（唯一）</label><input class="input" name="code" value="'+esc(cur?cur.code:'')+'" placeholder="'+(isHq?'如 HQ-MAIN':'如 AREA-01')+'"></div>'
+            + '<div class="form-group"><label>名称</label><input class="input" name="name" value="'+esc(cur?cur.name:'')+'" placeholder="'+(isHq?'如 主考务总部':'如 第一考区')+'"></div></div>'
+            + (isHq ? '' : '<div class="form-group"><label>所属总部</label><select class="input" name="parentId">'
+                + hqs.map(h=>'<option value="'+h.id+'"'+(cur&&cur.parent_id===h.id?' selected':'')+'>'+esc(h.name)+'（'+esc(h.code)+'）</option>').join('')
+                + '</select></div>')
+            + '<div class="form-row"><div class="form-group"><label>省份/范围</label><input class="input" name="province" value="'+esc(cur?cur.province||'':'')+'"></div>'
+            + '<div class="form-group"><label>负责人</label><input class="input" name="manager" value="'+esc(cur?cur.manager||'':'')+'"></div></div>'
+            + '<div class="form-row"><div class="form-group"><label>联系电话</label><input class="input" name="phone" value="'+esc(cur?cur.phone||'':'')+'"></div>'
+            + '<div class="form-group"><label>状态</label><select class="input" name="status"><option value="1"'+(cur&&cur.status===0?'':' selected')+'>启用</option><option value="0"'+(cur&&cur.status===0?' selected':'')+'>停用</option></select></div></div>';
+    } else {
+        body = '<div class="form-row"><div class="form-group"><label>考点编码（唯一）</label><input class="input" name="siteCode" value="'+esc(cur?cur.site_code:'')+'" placeholder="如 SITE-ROOM-01"></div>'
+            + '<div class="form-group"><label>考点名称</label><input class="input" name="siteName" value="'+esc(cur?cur.site_name:'')+'" placeholder="如 第一机房考点"></div></div>'
+            + '<div class="form-group"><label>所属考区</label><select class="input" name="regionId">'
+            + area.map(r=>'<option value="'+r.id+'"'+(cur&&cur.region_id===r.id?' selected':'')+'>'+esc(r.name)+'（'+esc(r.code)+'）</option>').join('')
+            + '</select></div>'
+            + '<div class="form-row"><div class="form-group"><label>省份</label><input class="input" name="province" value="'+esc(cur?cur.province||'':'')+'"></div>'
+            + '<div class="form-group"><label>城市</label><input class="input" name="city" value="'+esc(cur?cur.city||'':'')+'"></div></div>'
+            + '<div class="form-group"><label>地址</label><input class="input" name="address" value="'+esc(cur?cur.address||'':'')+'"></div>'
+            + '<div class="form-row"><div class="form-group"><label>机位容量</label><input class="input" name="capacity" type="number" min="1" value="'+(cur?cur.capacity:300)+'"></div>'
+            + '<div class="form-group"><label>出口带宽 Mbps</label><input class="input" name="bandwidthMbps" type="number" min="1" value="'+(cur?cur.bandwidth_mbps:100)+'"></div></div>'
+            + '<div class="form-row"><div class="form-group"><label>离线应急包</label><select class="input" name="offlineEnabled"><option value="1"'+(cur&&cur.offline_enabled===0?'':' selected')+'>支持</option><option value="0"'+(cur&&cur.offline_enabled===0?' selected':'')+'>关闭</option></select></div>'
+            + '<div class="form-group"><label>状态</label><select class="input" name="status">'
+            + [['1','正常'],['2','应急'],['0','停用']].map(([v,l])=>'<option value="'+v+'"'+(cur&&cur.status===Number(v)?' selected':'')+'>'+l+'</option>').join('')
+            + '</select></div></div>';
+    }
+    const title = (cur?'编辑':'新增') + (kind==='site'?'考点':(level===1?'总部':'考区'));
+    showModal('<div class="modal-header"><h3>'+title+'</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
+        + '<form id="orgForm"><div class="modal-body">'+body+'</div>'
+        + '<div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
+        + '<button class="btn btn-primary" type="submit">保存配置</button></div></form>', true);
+    document.getElementById('orgForm').onsubmit = async function(e){
+        e.preventDefault();
+        const p = {};
+        new FormData(e.target).forEach((v,k)=>p[k]=v);
+        p.action = 'save' + (kind==='site'?'Site':'Region');
+        p.level = level;
+        if (cur) p.id = cur.id;
+        try { const r = await api('/api/admin/org', p); hideModal(); toast(r.msg||'已保存'); await load(); }
+        catch(err){ toast(err.message, 'error'); }
+    };
+}
+async function toggleStatus(kind, id, status){
+    try {
+        const p = { action:'save'+(kind==='site'?'Site':'Region'), id: id, status: status===1?0:1 };
+        if (kind==='region') {
+            const r = org.regions.find(x=>x.id===id);
+            Object.assign(p, {code:r.code, name:r.name, level:r.level, province:r.province||'', manager:r.manager||'', phone:r.phone||''});
+            if (r.parent_id) p.parentId = r.parent_id;
+        } else {
+            const s = org.sites.find(x=>x.id===id);
+            Object.assign(p, {siteCode:s.site_code, siteName:s.site_name, regionId:s.region_id,
+                province:s.province||'', city:s.city||'', address:s.address||'',
+                capacity:s.capacity, bandwidthMbps:s.bandwidth_mbps, offlineEnabled:s.offline_enabled});
+        }
+        const r = await api('/api/admin/org', p); toast(r.msg||'状态已更新'); await load();
+    } catch(err){ toast(err.message, 'error'); }
+}
+async function removeOrg(kind, id){
+    if (!confirm('确认删除该组织节点？若存在下级节点、考生分配或应急记录，服务端将拒绝删除。')) return;
+    try {
+        const r = await api('/api/admin/org', {action:'delete'+(kind==='site'?'Site':'Region'), id:id});
+        toast(r.msg||'已删除'); await load();
+    } catch(err){ toast(err.message, 'error'); }
+}
+(async function(){
+    await initPage('组织架构配置', 'org', 1);
+    await load();
+})();
+</script>
+</body>
+</html>

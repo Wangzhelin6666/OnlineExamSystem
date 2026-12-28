@@ -104,6 +104,7 @@
             { section: '考试与监控' },
             { key: 'monitor', icon: '◉', label: '考试监控', href: '/admin/monitor.html' },
             { key: 'command', icon: '◎', label: '指挥巡考中心', href: '/admin/command.html' },
+            { key: 'org', icon: '▦', label: '组织架构配置', href: '/admin/org.html' },
             { section: '运维与合规' },
             { key: 'observability', icon: '◔', label: '运维与演练中心', href: '/admin/observability.html' },
             { key: 'audit', icon: '▣', label: '全链路审计与合规', href: '/admin/audit.html' },

@@ -7,9 +7,8 @@
 <link rel="stylesheet" href="../css/style.css">
 <style>
 .region-tree{display:flex;flex-wrap:wrap;gap:10px}
-.region-node{background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:8px;padding:10px 14px;min-width:180px}
-.region-node.level-1{border-left-color:#7c3aed;background:#f5f3ff}
-.region-node.level-2{border-left-color:#2563eb}
+.region-node{background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:8px;padding:10px 14px;min-width:200px}
+.region-node.level-1{border-left-color:#7c3aed;background:#f5f3ff;min-width:100%}
 .site-card{border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.04)}
 .site-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;font-size:12px;color:#475569}
 .site-metrics b{display:block;font-size:16px;color:#0f172a}
@@ -17,8 +16,10 @@
 .bar span{display:block;height:100%;background:#2563eb}
 #kpis .kpi-card{background:#fff;color:#0f172a;border:1px solid #e2e8f0;display:block;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
 #kpis .kpi-card .stat-label{color:#475569;font-weight:600}
-#kpis .kpi-card .stat-value{font-size:26px;color:#1e4fa8;margin:4px 0}
+#kpis .kpi-card .stat-value{font-size:24px;color:#1e4fa8;margin:4px 0}
 #kpis .kpi-card .hint-box{color:#64748b}
+.org-empty{text-align:center;padding:36px 18px;color:#64748b}
+.org-empty h3{color:#0f172a;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -31,38 +32,75 @@
     <select class="input" id="examSel" style="max-width:340px" onchange="load()"></select>
     <button class="btn btn-secondary btn-sm" onclick="load()">刷新巡考数据</button>
     <button class="btn btn-primary btn-sm" onclick="openEmergency()">应急调度</button>
+    <a class="btn btn-secondary btn-sm" href="org.html">组织架构配置</a>
 </div>
-<div class="alert alert-info">演示组织架构：1 个总部、2 个考区、3 个考点。在线人数取近 2 分钟服务端 HEARTBEAT 审计，累计风险率按该考点历史 risk_level≥2 审计统计（含测试留痕），带宽按「在线人数 × 0.3 Mbps」估算（非网卡实测）；延时、备用考场迁移、答卷冻结与离线应急包导出均为真实可执行处置。</div>
+<div class="alert alert-info" id="orgNotice">正在读取当前组织架构与统计口径…</div>
 <div class="kpi-grid" id="kpis"></div>
-<div class="card"><div class="card-header"><h3>考区组织架构</h3></div><div class="card-body"><div class="region-tree" id="regions"></div></div></div>
+<div class="card"><div class="card-header"><h3>当前组织架构（管理员配置）</h3></div><div class="card-body"><div class="region-tree" id="regions"></div></div></div>
 <div class="section-title">考点实时巡考状态</div>
 <div class="grid-3" id="sites"></div>
 <div class="card"><div class="card-header"><h3>应急处置记录</h3></div><div class="card-body"><div class="table-wrap"><table class="table" id="emergencyTable"></table></div></div></div>
 </main></div></div>
-<script src="../js/common.js?v=3.0"></script>
+<script src="../js/common.js?v=3.4"></script>
 <script>
 let data = null;
+function buildRegionTree(regions, sites){
+    const byId = {};
+    regions.forEach(r => { byId[r.id] = Object.assign({}, r, {children:[], siteNodes:[]}); });
+    const roots = [];
+    regions.forEach(r => {
+        const node = byId[r.id];
+        if (Number(r.level) === 1 || !r.parent_id || !byId[r.parent_id]) roots.push(node);
+        else byId[r.parent_id].children.push(node);
+    });
+    sites.forEach(s => {
+        if (s.region_id && byId[s.region_id]) byId[s.region_id].siteNodes.push(s);
+    });
+    return roots;
+}
+function renderTreeNodes(roots){
+    if (!roots.length) return '<div class="org-empty"><h3>尚未配置组织架构</h3><p>本系统不预置演示机构，请先由管理员在「组织架构配置」中添加总部、考区与考点。</p><a class="btn btn-primary btn-sm" href="org.html">去配置组织架构</a></div>';
+    return roots.map(hq => {
+        const inner = (hq.children||[]).length
+            ? hq.children.map(r => '<div class="region-node level-2"><b>'+esc(r.name)+'</b>'
+                + '<div style="font-size:12px;color:#64748b;margin-top:4px">'+esc(r.code)+' · '+esc(r.province||'-')
+                + ' · 负责人 '+esc(r.manager||'-')+' · 考点 '+((r.siteNodes||[]).length)+'</div>'
+                + ((r.siteNodes||[]).length ? '<div style="font-size:12px;color:#334155;margin-top:6px">'
+                    + r.siteNodes.map(s=>esc(s.site_name)+'（'+esc(s.site_code)+'）').join(' · ') + '</div>' : '')
+                + '</div>').join('')
+            : '<div style="font-size:12px;color:#64748b;margin-top:6px">该总部下暂无考区</div>';
+        return '<div class="region-node level-1"><b>'+esc(hq.name)+'</b>'
+            + '<div style="font-size:12px;color:#64748b;margin-top:4px">'+esc(hq.code)+' · '+esc(hq.province||'-')
+            + ' · 负责人 '+esc(hq.manager||'-')+' · 考区 '+((hq.children||[]).length)+'</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+inner+'</div></div>';
+    }).join('');
+}
 async function load() {
     const examId = document.getElementById('examSel').value || 0;
     data = await api('/api/admin/command', { examId: examId }, 'GET');
     const s = data.summary;
+    document.getElementById('orgNotice').innerHTML =
+        '当前组织架构：' + s.headquarters + ' 个总部、' + s.regionCount + ' 个考区、' + s.siteCount
+        + ' 个考点（由管理员在<a href="org.html">组织架构配置</a>中自行维护，不预置演示机构）。'
+        + '在线人数取近 2 分钟服务端 HEARTBEAT 审计；累计风险率按该考点历史 risk_level≥2 审计统计（含测试留痕）；'
+        + '带宽按「在线人数 × 0.3 Mbps」估算（非网卡实测）；延时、备用考场迁移、答卷冻结与离线应急包导出均为真实可执行处置，并写入审计留痕。'
+        + (s.unassignedCandidates ? ' 另有 ' + s.unassignedCandidates + ' 条考生资格尚未分配考点。' : '');
     document.getElementById('kpis').innerHTML = [
-        ['考点总数', s.siteCount, '实际考点数'],
-        ['当前在线', s.totalOnline, '近 2 分钟心跳'],
-        ['资格考生', s.totalCandidates, '按考点分配'],
+        ['组织架构', s.headquarters + ' / ' + s.regionCount + ' / ' + s.siteCount, '总部 / 考区 / 考点（管理员配置）'],
+        ['当前在线', s.totalOnline, '近 2 分钟服务端 HEARTBEAT'],
+        ['资格考生', s.totalCandidates, '按已配置考点分配'],
         ['已交卷', s.totalSubmitted, '已交卷人数'],
         ['进行中应急', s.activeEmergencies, '待闭环处置']
     ].map(([l, v, tip]) => '<div class="kpi-card"><div class="stat-label">' + l + '</div>'
         + '<div class="stat-value">' + v + '</div><div class="hint-box" style="padding:4px 0;border:0;font-size:12px">' + tip + '</div></div>').join('');
-    document.getElementById('regions').innerHTML = (data.regions || []).map(r =>
-        '<div class="region-node level-' + r.level + '"><b>' + esc(r.name) + '</b><div style="font-size:12px;color:#64748b;margin-top:4px">'
-        + esc(r.code) + ' · ' + esc(r.province || '全国') + ' · ' + esc(r.manager || '-') + ' · 考点 ' + r.site_count + '</div></div>').join('');
-    document.getElementById('sites').innerHTML = (data.sites || []).map(site =>
+    document.getElementById('regions').innerHTML = renderTreeNodes(buildRegionTree(data.regions || [], data.sites || []));
+    document.getElementById('sites').innerHTML = (data.sites || []).length ? (data.sites || []).map(site =>
         '<div class="site-card"><div style="display:flex;justify-content:space-between;gap:8px">'
         + '<div><b>' + esc(site.site_name) + '</b><div style="font-size:12px;color:#64748b">'
-        + esc(site.city || '') + ' · ' + esc(site.site_code) + ' · 配置带宽 ' + site.bandwidth_mbps + 'Mbps</div></div>'
-        + '<span class="badge ' + (site.status === 1 ? 'badge-success' : 'badge-warning') + '">'
-        + (site.status === 1 ? '正常' : '应急') + '</span></div>'
+        + esc(site.region_name || '未归属考区') + ' · ' + esc(site.city || '') + ' · ' + esc(site.site_code)
+        + ' · 配置带宽 ' + site.bandwidth_mbps + 'Mbps</div></div>'
+        + '<span class="badge ' + (site.status === 1 ? 'badge-success' : (site.status === 2 ? 'badge-warning' : 'badge-muted')) + '">'
+        + (site.status === 1 ? '正常' : (site.status === 2 ? '应急' : '已停用')) + '</span></div>'
         + '<div class="site-metrics">'
         + '<div>在线<b>' + site.online + '</b></div><div>资格<b>' + site.candidates + '</b></div>'
         + '<div>交卷<b>' + site.submitted + '</b></div><div>累计风险率<b>' + site.anomalyRate + '%</b></div>'
@@ -70,9 +108,10 @@ async function load() {
         + '<div style="font-size:11px;color:#64748b;margin-top:4px">估算带宽 ' + site.usedBandwidthMbps
         + ' / ' + site.bandwidth_mbps + ' Mbps（' + site.bandwidthUsageRate + '%，按 0.3Mbps/人估算） · 机位利用率 ' + site.utilization + '%</div>'
         + '<div class="bar" style="margin-top:4px"><span style="width:' + Math.min(100, site.utilization) + '%;background:#7c3aed"></span></div>'
-        + '<div style="font-size:11px;color:#64748b;margin-top:4px">资格 ' + site.candidates + ' / 容量 ' + site.capacity + ' 机位</div>'
+        + '<div style="font-size:11px;color:#64748b;margin-top:4px">资格 ' + site.candidates + ' / 容量 ' + site.capacity + ' 机位 · 累计风险事件 ' + site.anomalies + ' 条</div>'
         + '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="openEmergency(' + site.id + ')">应急处置</button> '
-        + '<button class="btn btn-secondary btn-sm" onclick="downloadBundle(' + site.id + ')">离线包</button></div></div>').join('');
+        + '<button class="btn btn-secondary btn-sm" onclick="downloadBundle(' + site.id + ')">离线包</button></div></div>').join('')
+        : '<div class="card"><div class="org-empty"><h3>暂无已配置考点</h3><p>请先由管理员配置总部、考区与考点，考点巡考指标、应急调度和离线包将按真实配置运行。</p><a class="btn btn-primary btn-sm" href="org.html">去配置组织架构</a></div></div>';
     const rows = data.emergencies || [];
     document.getElementById('emergencyTable').innerHTML = '<thead><tr><th>时间</th><th>考试</th><th>考点</th><th>场景</th><th>处置动作</th><th>说明</th><th>操作员</th><th>状态</th></tr></thead>'
         + '<tbody>' + (rows.length ? rows.map(e =>
@@ -84,13 +123,17 @@ async function load() {
 }
 function openEmergency(siteId) {
     const exams = data.exams || [], sites = data.sites || [];
+    const activeSites = sites.filter(s => s.status !== 0);
+    const siteOptions = s => s.map(x => '<option value="' + x.id + '"' +
+        (x.id === siteId ? ' selected' : '') + '>' + esc(x.site_name) + '（' + esc(x.site_code) + '）</option>').join('');
+    const targetOptions = sites.filter(s => s.status === 1 && s.id !== siteId).map(x =>
+        '<option value="' + x.id + '">' + esc(x.site_name) + '（' + esc(x.site_code) + '）</option>').join('');
     showModal('<div class="modal-header"><h3>标准化应急调度</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>'
         + '<form id="emergencyForm"><div class="modal-body">'
         + '<div class="form-row"><div class="form-group"><label>考试</label><select class="input" name="examId">'
         + exams.map(e => '<option value="' + e.id + '">' + esc(e.exam_name) + '</option>').join('') + '</select></div>'
         + '<div class="form-group"><label>考点</label><select class="input" name="siteId"><option value="0">不限</option>'
-        + sites.map(s => '<option value="' + s.id + '"' + (s.id === siteId ? ' selected' : '') + '>' + esc(s.site_name) + '</option>').join('')
-        + '</select></div></div>'
+        + siteOptions(activeSites) + '</select></div></div>'
         + '<div class="form-row"><div class="form-group"><label>场景</label><select class="input" name="eventType">'
         + [['NET_DOWN','网络中断'], ['POWER_DOWN','机房断电'], ['DEVICE_FAIL','终端设备故障'],
            ['SERVER_FAIL','服务端故障'], ['LEAK_SUSPECT','疑似泄题']].map(([k, label]) =>
@@ -98,10 +141,11 @@ function openEmergency(siteId) {
         + '<div class="form-group"><label>处置动作</label><select class="input" name="action">'
         + ['延时', '启用备用考场', '答卷冻结', '解除冻结', '导出离线应急包（不含答案）', '补考安排'].map(k =>
             '<option value="' + k + '">' + k + '</option>').join('') + '</select></div></div>'
-        + '<div class="form-row"><div class="form-group"><label>延时分钟（选延时时，真实顺延 end_time）</label><input class="input" name="delayMinutes" type="number" value="15"></div>'
-        + '<div class="form-group"><label>迁移目标考点编号（选备用考场时）</label><input class="input" name="targetSiteId" type="number" value="0"></div></div>'
+        + '<div class="form-row"><div class="form-group"><label>延时分钟（选延时时，真实顺延 end_time）</label><input class="input" name="delayMinutes" type="number" min="1" max="180" value="15"></div>'
+        + '<div class="form-group"><label>迁移目标考点（选备用考场时，从已配置考点中选择）</label><select class="input" name="targetSiteId"><option value="0">请选择目标考点</option>'
+        + targetOptions + '</select></div></div>'
         + '<div class="form-group"><label>处置说明</label><textarea class="textarea" name="reason" placeholder="记录故障原因与现场处置依据"></textarea></div>'
-        + '<div class="hint-box" style="font-size:12px">答卷冻结会写入 exam_emergency_event（status=1），实时阻断考生保存答案、心跳与交卷；解除冻结后自动恢复。</div>'
+        + '<div class="hint-box" style="font-size:12px">答卷冻结会写入 exam_emergency_event（status=1），实时阻断考生保存答案、心跳与交卷；解除冻结后自动恢复。所有处置动作均写入审计留痕。</div>'
         + '</div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="hideModal()">取消</button>'
         + '<button class="btn btn-primary" type="submit">执行调度</button></div></form>', true);
     document.getElementById('emergencyForm').onsubmit = async function (e) {

@@ -135,17 +135,28 @@ contains "CAT模拟含能力估计" '"abilityTheta"' "$CAT"
 contains "CAT明确人工复核边界" '"disclaimer"' "$CAT"
 
 # ---------- 7. 多级考务、指挥中心与离线应急包 ----------
+# 组织架构由管理员自行配置，不依赖预置演示考点；若当前无考点则按需创建自测组织
+SITE_ID=$(body_of $A "$BASE/api/admin/sites" | python -c "import sys,json;d=json.load(sys.stdin)['data'];print(d[0]['id'] if d else 0)")
+if [ "$SITE_ID" = "0" ]; then
+    HQ_ID=$(body_of $A -X POST --data-urlencode "action=saveRegion" --data-urlencode "code=AUTO-HQ" \
+        --data-urlencode "name=自测总部" --data-urlencode "level=1" "$BASE/api/admin/org" | python -c "import sys,json;print(json.load(sys.stdin)['data'])")
+    AREA_ID=$(body_of $A -X POST --data-urlencode "action=saveRegion" --data-urlencode "code=AUTO-AREA" \
+        --data-urlencode "name=自测考区" --data-urlencode "level=2" --data-urlencode "parentId=$HQ_ID" "$BASE/api/admin/org" | python -c "import sys,json;print(json.load(sys.stdin)['data'])")
+    body_of $A -X POST --data-urlencode "action=saveSite" --data-urlencode "siteCode=AUTO-SITE-01" \
+        --data-urlencode "siteName=自测考点" --data-urlencode "regionId=$AREA_ID" "$BASE/api/admin/org" >/dev/null
+    SITE_ID=$(body_of $A "$BASE/api/admin/sites" | python -c "import sys,json;d=json.load(sys.stdin)['data'];print(d[0]['id'] if d else 0)")
+fi
 CMD=$(body_of $A "$BASE/api/admin/command?examId=1")
 contains "指挥中心返回多级区域" '"regions"' "$CMD"
 contains "指挥中心返回考点实时指标" '"bandwidthUsageRate"' "$CMD"
 contains "指挥中心返回应急记录表" '"emergencies"' "$CMD"
-BUNDLE=$(body_of $A "$BASE/api/admin/siteBundle?siteId=1&examId=1")
+BUNDLE=$(body_of $A "$BASE/api/admin/siteBundle?siteId=$SITE_ID&examId=1")
 contains "离线应急包含考生名单" '"candidates"' "$BUNDLE"
 contains "离线应急包含无答案试题" '"questions"' "$BUNDLE"
 contains "离线应急包不泄露答案" '"answerPolicy"' "$BUNDLE"
 
 # 应急冻结 → 学生保存被拒 → 解除冻结
-check "启动答卷冻结应急处置" "200" "$(status_of $A -X POST -d "examId=1&siteId=1&eventType=SERVER_FAIL&action=答卷冻结&reason=v3测试" "$BASE/api/admin/emergency")"
+check "启动答卷冻结应急处置" "200" "$(status_of $A -X POST --data-urlencode "examId=1" --data-urlencode "siteId=$SITE_ID" --data-urlencode "eventType=SERVER_FAIL" --data-urlencode "action=答卷冻结" --data-urlencode "reason=v3测试" "$BASE/api/admin/emergency")"
 check "答卷冻结后拒绝保存答案" "423" "$(status_of $S2 -X POST -d "examId=1&questionId=1&answer=B" "$BASE/api/student/saveAnswer")"
 check "解除答卷冻结" "200" "$(status_of $A -X POST -d "examId=1&eventType=SERVER_FAIL&action=解除冻结&reason=v3测试恢复" "$BASE/api/admin/emergency")"
 check "解除后恢复保存" "200" "$(status_of $S2 -X POST -d "examId=1&questionId=1&answer=A" "$BASE/api/student/saveAnswer")"

@@ -7,6 +7,9 @@
 set -u
 BASE="${1:-http://localhost:8080/OnlineExamSystem}"
 TMP="$(cd "$(dirname "$0")" && pwd)/.tmp_v3"
+if command -v cygpath >/dev/null 2>&1; then TMP="$(cygpath -m "$TMP")"; fi
+# Git Bash 下统一使用 Windows 路径，并禁止 base64 参数被 MSYS 误判为 POSIX 路径
+export MSYS_NO_PATHCONV=1
 MYSQL_BIN="${MYSQL_BIN:-mysql}"
 mkdir -p "$TMP"
 PASS=0; FAIL=0
@@ -51,13 +54,10 @@ STU_ID=$("$MYSQL_BIN" -u examuser -p123456 -D exam_system -N -e \
 login admin; login teacher; login V3_2_STU
 A="-b $TMP/admin.jar"; T="-b $TMP/teacher.jar"; S="-b $TMP/V3_2_STU.jar"
 
-# 取一张真实 JPEG 作为实时帧样本
-IMG_FILE="$(find "G:/apache-tomcat-9.0.111/webapps/OnlineExamSystem/uploads/captures" -name '*.jpg' 2>/dev/null | head -1)"
-if [ -n "$IMG_FILE" ]; then
-    FRAME=$(base64 -w0 "$IMG_FILE")
-else
-    FRAME="/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4qIDEiLScpKC4nLy0pISElKzY2NxgZGScfHTU3NTWz/2wBDAQkKCg4NGh0aGh0bGx0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0sK////2gAIAQEAAD8A/wD/2Q=="
-fi
+# 使用自带合法 JPEG 样本，避免依赖运行期抓拍目录或手工 base64 填充误差
+FRAME_FILE="$(cd "$(dirname "$0")" && pwd)/fixtures/sample_frame.jpg"
+if command -v cygpath >/dev/null 2>&1; then FRAME_FILE="$(cygpath -m "$FRAME_FILE")"; fi
+FRAME=$(base64 -w0 "$FRAME_FILE" | tr -d '\r\n')
 CAP_BEFORE=$("$MYSQL_BIN" -u examuser -p123456 -D exam_system -N -e \
     "SELECT COUNT(*) FROM exam_monitor_capture WHERE exam_id=$EXAM AND student_id=$STU_ID" 2>/dev/null | tr -d '\r')
 
