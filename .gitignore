@@ -27,3 +27,5 @@ Thumbs.db
 .DS_Store
 
 tests/tmp_*.jar
+
+tests/.tmp_v34/
